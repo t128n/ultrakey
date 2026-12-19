@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultrakey tray menu preview</title>
+<style>
+  :root {
+    color-scheme: light;
+    --canvas: #dfe3e8;
+    --menubar: rgba(246, 246, 248, 0.92);
+    --menu: #f4f4f6;
+    --menu-border: rgba(0, 0, 0, 0.12);
+    --text: #1c1c1e;
+    --muted: #6e6e73;
+    --hover: #0a84ff;
+    --hover-text: #ffffff;
+    --separator: rgba(0, 0, 0, 0.12);
+    --icon-bg: rgba(0, 0, 0, 0.12);
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #2c2c2e;
+    --menubar: rgba(32, 32, 35, 0.92);
+    --menu: #2a2a2d;
+    --menu-border: rgba(255, 255, 255, 0.12);
+    --text: #f2f2f7;
+    --muted: #98989f;
+    --hover: #0a84ff;
+    --hover-text: #ffffff;
+    --separator: rgba(255, 255, 255, 0.14);
+    --icon-bg: rgba(255, 255, 255, 0.16);
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 13px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background: var(--canvas);
+    color: var(--text);
+    overflow: hidden;
+  }
+  .canvas {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    padding-top: 28px;
+  }
+  .menubar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 0 12px;
+    background: var(--menubar);
+    border-bottom: 1px solid var(--menu-border);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .tray-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 22px;
+    border-radius: 5px;
+    background: var(--icon-bg);
+    color: var(--text);
+  }
+  .tray-button svg { width: 17px; height: 17px; display: block; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text); }
+  .menu {
+    position: absolute;
+    top: 32px;
+    right: 10px;
+    min-width: 224px;
+    padding: 5px;
+    background: var(--menu);
+    border: 1px solid var(--menu-border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .item .check {
+    width: 12px;
+    flex: 0 0 12px;
+    font-size: 12px;
+    line-height: 1;
+    text-align: center;
+  }
+  .item .label { flex: 1 1 auto; }
+  .item .arrow { color: var(--muted); font-size: 13px; padding-left: 14px; }
+  .item.disabled { color: var(--muted); }
+  .item.error { white-space: normal; line-height: 1.3; min-height: 24px; height: auto; padding: 4px 8px; color: var(--text); }
+  .item.selected { background: var(--hover); color: var(--hover-text); }
+  .item.selected .arrow { color: var(--hover-text); }
+  .separator { height: 1px; margin: 5px 8px; background: var(--separator); }
+  .submenu {
+    position: absolute;
+    top: 96px;
+    right: 238px;
+    min-width: 208px;
+    padding: 5px;
+    background: var(--menu);
+    border: 1px solid var(--menu-border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+  }
+  .submenu.debug {
+    top: 155px;
+    min-width: 430px;
+    right: 238px;
+  }
+  .item.debugline {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    height: auto;
+    min-height: 20px;
+    padding: 2px 8px;
+    white-space: normal;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="menubar">
+    <span class="tray-button" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none">
+        <path d="M17 10H29V38C29 43.5 31.8 46.5 37.2 46.5C42.6 46.5 45.5 43.5 45.5 38V10H57.5V39C57.5 51.5 49 59.5 37.2 59.5C25.4 59.5 17 51.5 17 39V10Z" fill="currentColor"/>
+      </svg>
+    </span>
+    <span class="clock">Sat Dec 19  08:30</span>
+  </div>
+  <div class="menu" id="menu"></div>
+  <div class="submenu hidden" id="submenu"></div>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "running";
+  document.documentElement.dataset.theme = theme;
+  const states = {
+    running: { status: "Running", action: "Pause", login: false, caps: false },
+    paused: { status: "Paused", action: "Resume", login: true, caps: false },
+    error: { status: "Accessibility permission required: enable Ultrakey in System Settings > Privacy & Security > Accessibility, then choose Retry.", action: "Retry", login: false, caps: false, error: true },
+    submenu: { status: "Running", action: "Pause", login: false, caps: false, openSubmenu: true },
+    caps: { status: "Running", action: "Pause", login: false, caps: true, openSubmenu: true },
+    debug: { status: "Running", action: "Pause", login: false, caps: false, openDebug: true }
+  };
+  const s = states[state] || states.running;
+  const menu = document.getElementById("menu");
+  const submenu = document.getElementById("submenu");
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const row = (label, opts = {}) => {
+    const cls = ["item"];
+    if (opts.disabled) cls.push("disabled");
+    if (opts.error) cls.push("error");
+    if (opts.selected) cls.push("selected");
+    const check = `<span class="check">${opts.check ? "✓" : ""}</span>`;
+    const arrow = opts.arrow ? `<span class="arrow">›</span>` : "";
+    return `<div class="${cls.join(" ")}">${check}<span class="label">${esc(label)}</span>${arrow}</div>`;
+  };
+  const sep = `<div class="separator"></div>`;
+  const mainRows = [
+    row(s.status, { disabled: true, error: s.error }),
+    row(s.action),
+    sep,
+    row("Tap action", { arrow: true, selected: !!s.openSubmenu }),
+    row("Launch at login", { check: s.login }),
+  ];
+  if (s.openDebug) {
+    mainRows.push(sep, row("Developer", { arrow: true, selected: true }), sep, row("Quit"));
+  } else {
+    mainRows.push(sep, row("Quit"));
+  }
+  menu.innerHTML = mainRows.join("");
+  if (s.openSubmenu) {
+    submenu.classList.remove("hidden");
+    submenu.innerHTML = [
+      row("Escape", { check: !s.caps }),
+      row("Caps Lock", { check: s.caps })
+    ].join("");
+  }
+  if (s.openDebug) {
+    submenu.classList.remove("hidden");
+    submenu.classList.add("debug");
+    const lines = [
+      "State: running",
+      "Backend: running, owned none",
+      "Engine: state idle, owned none, event tap true",
+      "Permissions: Accessibility true, Input Monitoring false",
+      "Wizard: disabled",
+      "Settings: tap escape, enabled true",
+      "Login: false",
+      "Device: macOS event tap",
+      "Message: none",
+      "Process: pid 15492, darwin/arm64, dev",
+      "Config: /Users/torben/Library/Application Support/Ultrakey",
+      "Control: /Users/torben/Library/Application Support/Ultrakey/control",
+      "Details: auto_resume=false, backend=darwin-cgeventtap-flags, closed=false, event_tap_created=true, hooks_installed=true, physical_modifiers=none, restored=false, started=true"
+    ];
+    submenu.innerHTML = lines.map((line) => `<div class="item disabled debugline">${esc(line)}</div>`).join("");
+  }
+</script>
+</body>
+</html>

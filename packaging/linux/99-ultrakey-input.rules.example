@@ -1,0 +1,16 @@
+# EXAMPLE ONLY. Do not install until you have read docs/platform/linux.md.
+# It grants the active seat user ACL access to keyboard event devices and
+# /dev/uinput. This is a development/preview convenience, not a validated
+# least-privilege distribution model: uinput can inject arbitrary input.
+#
+# Copy to /etc/udev/rules.d/99-ultrakey-input.rules, then:
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# Undo: remove that file and re-run the reload command. No group membership or
+# world-readable device permissions are changed by these rules.
+
+# Keyboard event devices that identify as keyboards (not pointers/consumer-only).
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"
+
+# Virtual keyboard output used by Ultrakey.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"

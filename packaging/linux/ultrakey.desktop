@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ultrakey
+Comment=Hold Caps Lock to add Ctrl+Alt+Shift+Super to shortcuts
+Exec=ultrakey
+Terminal=false
+Categories=Utility;
+Keywords=keyboard;remap;capslock;

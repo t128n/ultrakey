@@ -1,0 +1,95 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run check
+
+      # macOS release secrets are only read here, never in regular CI/tests.
+      # Configure: MACOS_CERT_P12_BASE64, MACOS_CERT_PASSWORD,
+      # MACOS_KEYCHAIN_PASSWORD, MACOS_SIGN_IDENTITY, optional
+      # MACOS_BUNDLE_ID, MACOS_NOTARY_APPLE_ID, MACOS_NOTARY_TEAM_ID,
+      # MACOS_NOTARY_PASSWORD. Without them the job produces an unsigned app.
+      - name: Prepare macOS signing
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          MACOS_BUNDLE_ID: ${{ secrets.MACOS_BUNDLE_ID }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MACOS_CERT_P12_BASE64:-}" ] || [ -z "${MACOS_SIGN_IDENTITY:-}" ]; then
+            echo "macOS signing secrets not configured; building unsigned"
+            exit 0
+          fi
+          CERT="$RUNNER_TEMP/ultrakey-cert.p12"
+          KEYCHAIN="$RUNNER_TEMP/ultrakey.keychain-db"
+          printf '%s' "$MACOS_CERT_P12_BASE64" | base64 --decode > "$CERT"
+          security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERT" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          echo "MACOS_SIGN_IDENTITY=$MACOS_SIGN_IDENTITY" >> "$GITHUB_ENV"
+          if [ -n "${MACOS_BUNDLE_ID:-}" ]; then
+            echo "ULTRAKEY_BUNDLE_ID=$MACOS_BUNDLE_ID" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${MACOS_NOTARY_APPLE_ID:-}" ] && [ -n "${MACOS_NOTARY_TEAM_ID:-}" ] && [ -n "${MACOS_NOTARY_PASSWORD:-}" ]; then
+            PROFILE="ultrakey-notary"
+            xcrun notarytool store-credentials "$PROFILE" \
+              --apple-id "$MACOS_NOTARY_APPLE_ID" \
+              --team-id "$MACOS_NOTARY_TEAM_ID" \
+              --password "$MACOS_NOTARY_PASSWORD" \
+              --keychain "$KEYCHAIN"
+            echo "MACOS_NOTARY_PROFILE=$PROFILE" >> "$GITHUB_ENV"
+          fi
+
+      # Windows signing is optional and release-only: set
+      # WINDOWS_SIGN_PFX_BASE64, WINDOWS_SIGN_PASSWORD, WINDOWS_SIGNTOOL.
+      - name: Prepare Windows signing
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          WINDOWS_SIGNTOOL: ${{ secrets.WINDOWS_SIGNTOOL }}
+        run: |
+          if (-not $env:WINDOWS_SIGN_PFX_BASE64) { Write-Host "Windows signing secrets not configured; building unsigned"; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "ultrakey.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX_BASE64))
+          "WINDOWS_SIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "WINDOWS_SIGN_PASSWORD=$env:WINDOWS_SIGN_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($env:WINDOWS_SIGNTOOL) { "WINDOWS_SIGNTOOL=$env:WINDOWS_SIGNTOOL" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+
+      - run: mise run package
+        env:
+          ULTRAKEY_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'dev' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultrakey-${{ matrix.os }}
+          path: dist/*

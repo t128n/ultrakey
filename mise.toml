@@ -1,0 +1,41 @@
+[tools]
+go = "1.27.4"
+
+[env]
+GOTOOLCHAIN = "local"
+
+[tasks.test]
+description = "Run unit and fake-backend tests without device access"
+run = "go test ./..."
+
+[tasks.vet]
+description = "Run go vet"
+run = "go vet ./..."
+
+[tasks.fmt]
+description = "Check Go formatting"
+run = "go run ./tools/fmtcheck"
+
+[tasks.check]
+description = "Run format check, vet, and tests"
+depends = ["fmt", "vet", "test"]
+
+[tasks.build]
+description = "Build the ultrakey binary"
+run = "go build -trimpath ./cmd/ultrakey"
+
+[tasks.dev]
+description = "Build and start Ultrakey in development mode"
+run = "go run ./tools/dev"
+
+[tasks.debug]
+description = "Print a headless JSON debug snapshot (running app or local state)"
+run = "go run ./cmd/ultrakey debug --json"
+
+[tasks.smoke]
+description = "Explicit opt-in real-device lifecycle smoke (requires ULTRAKEY_SMOKE=1)"
+run = "go run ./tools/smoke"
+
+[tasks.package]
+description = "Build a native artifact for the current OS into dist/"
+run = "go run ./tools/package"

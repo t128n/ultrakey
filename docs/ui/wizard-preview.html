@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultrakey macOS permission wizard preview</title>
+<style>
+  :root {
+    color-scheme: light;
+    --canvas: #dfe3e8;
+    --window: #f5f5f7;
+    --titlebar: #ececee;
+    --text: #1c1c1e;
+    --muted: #6e6e73;
+    --border: rgba(0, 0, 0, 0.14);
+    --well: #ffffff;
+    --button: #ffffff;
+    --button-border: rgba(0, 0, 0, 0.18);
+    --primary: #0a84ff;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #2c2c2e;
+    --window: #2a2a2d;
+    --titlebar: #242426;
+    --text: #f2f2f7;
+    --muted: #98989f;
+    --border: rgba(255, 255, 255, 0.14);
+    --well: #313135;
+    --button: #3a3a3e;
+    --button-border: rgba(255, 255, 255, 0.16);
+    --primary: #0a84ff;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background: var(--canvas);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .window {
+    width: 540px;
+    height: 460px;
+    background: var(--window);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .titlebar {
+    height: 28px;
+    background: var(--titlebar);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+    flex: 0 0 28px;
+  }
+  .light { width: 12px; height: 12px; border-radius: 50%; }
+  .red { background: #ff5f57; }
+  .yellow { background: #febc2e; }
+  .green { background: #28c840; }
+  .content {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 32px 22px;
+    text-align: center;
+  }
+  .app-icon { width: 84px; height: 84px; display: block; }
+  h1 {
+    margin: 14px 0 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .body {
+    margin: 8px 0 0;
+    max-width: 420px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .well {
+    margin-top: 18px;
+    width: 440px;
+    height: 128px;
+    background: var(--well);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    padding: 0 18px;
+    gap: 14px;
+    text-align: left;
+  }
+  .drag-tile {
+    width: 108px;
+    height: 108px;
+    flex: 0 0 108px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--window);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 14px;
+    gap: 7px;
+  }
+  .drag-tile img { width: 54px; height: 54px; display: block; }
+  .drag-tile span {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .well-title { font-size: 13px; font-weight: 600; }
+  .well-detail {
+    margin-top: 3px;
+    max-width: 270px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .status {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    border-top-color: var(--muted);
+  }
+  .buttons {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  button {
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 14px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid var(--button-border);
+    background: var(--button);
+    color: var(--text);
+  }
+  button.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    font-weight: 500;
+    padding: 4px 16px;
+  }
+</style>
+</head>
+<body>
+  <div class="window" role="dialog" aria-labelledby="title">
+    <div class="titlebar">
+      <span class="light red"></span><span class="light yellow"></span><span class="light green"></span>
+    </div>
+    <div class="content">
+      <img class="app-icon" src="../../assets/icon.png" alt="">
+      <h1 id="title"></h1>
+      <p class="body" id="body"></p>
+      <div class="well">
+        <div class="drag-tile">
+          <img src="../../assets/icon.png" alt="">
+          <span>Ultrakey</span>
+        </div>
+        <div>
+          <div class="well-title">Drag Ultrakey</div>
+          <div class="well-detail" id="detail"></div>
+        </div>
+      </div>
+      <div class="status"><span class="spinner"></span><span>Waiting for permission…</span></div>
+      <div class="buttons">
+        <button class="primary">Open System Settings</button>
+        <button>Close</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    document.documentElement.dataset.theme = params.get("theme") === "dark" ? "dark" : "light";
+    const monitoring = params.get("kind") === "input";
+    document.getElementById("title").textContent = monitoring ? "Enable Input Monitoring" : "Enable Accessibility";
+    document.getElementById("body").textContent = monitoring
+      ? "Ultrakey needs Input Monitoring access for its keyboard event tap."
+      : "Ultrakey needs Accessibility access to remap Caps Lock.";
+    document.getElementById("detail").textContent = monitoring
+      ? "Drop it into the Input Monitoring list in System Settings, then switch it on."
+      : "Drop it into the Accessibility list in System Settings, then switch it on.";
+  </script>
+</body>
+</html>
