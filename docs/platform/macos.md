@@ -47,9 +47,10 @@ What the backend does:
   them to the shared engine as Caps Lock edges. Native/programmatic Caps Lock
   CoreGraphics events pass through untouched.
 - A dedicated goroutine locked to one OS thread owns the `CFRunLoop`, event
-  tap, and `IOHIDManager`. Short run-loop slices allow
-  Pause/Resume/Restore/SetTapAction/Close and HID device callbacks to serialize
-  on the same thread.
+  tap, and `IOHIDManager`. The run loop blocks on its sources; a self-pipe
+  wake source interrupts it for Pause/Resume/Restore/SetTapAction/Close and
+  context cancellation, so control changes and HID device callbacks serialize
+  on the same thread without fixed-interval polling slices.
 - Physical modifier keys are tracked from `flagsChanged` events and feed the
   shared engine's physical-overlap transitions. While the engine is chorded,
   key-down events have Control+Alternate+Shift+Command ORed into

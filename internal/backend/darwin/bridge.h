@@ -16,7 +16,8 @@ int uk_hid_key_state(uint16_t keycode);
 UKTap *uk_tap_create(int64_t tap_id, int64_t user_data_tag);
 void uk_tap_destroy(UKTap *tap);
 void uk_tap_enable(UKTap *tap, int enable);
-void uk_tap_run_slice(UKTap *tap, double seconds);
+void uk_tap_run(UKTap *tap);
+void uk_tap_wake(UKTap *tap);
 int uk_tap_post_key(UKTap *tap, uint16_t keycode, int down);
 void uk_event_set_flags(void *event, uint64_t flags);
 

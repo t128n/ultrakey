@@ -184,7 +184,7 @@ func (a *adapter) Start(ctx context.Context, opts backend.Options, hooks backend
 	a.restored = false
 	a.autoResume = false
 	a.tapEnabled = false
-	a.ctrlCh = make(chan *controlRequest)
+	a.ctrlCh = make(chan *controlRequest, 16)
 	a.done = make(chan struct{})
 	ctrlCh := a.ctrlCh
 	done := a.done
@@ -200,11 +200,22 @@ func (a *adapter) Start(ctx context.Context, opts backend.Options, hooks backend
 	return nil
 }
 
-// loop owns the CFRunLoop and event tap on a locked OS thread. Control
-// requests and context cancellation are handled between short run-loop slices.
+// loop owns the CFRunLoop and event tap on a locked OS thread. The run loop
+// blocks until an input source fires or a control request/context cancellation
+// explicitly wakes it.
 func (a *adapter) loop(ctx context.Context, ctrlCh <-chan *controlRequest, done chan struct{}, startCh chan<- error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+
+	watchStop := make(chan struct{})
+	defer close(watchStop)
+	go func() {
+		select {
+		case <-ctx.Done():
+			a.wakeTap()
+		case <-watchStop:
+		}
+	}()
 
 	id := nextTapID.Add(1)
 	tap := C.uk_tap_create(C.int64_t(id), C.int64_t(a.tag))
@@ -213,11 +224,14 @@ func (a *adapter) loop(ctx context.Context, ctrlCh <-chan *controlRequest, done 
 		// Mark closed before tearing down IOHIDManager so late device callbacks
 		// cannot reapply the mapping after we clear it. Always clear the
 		// temporary HID Caps Lock remap on teardown, including startup failures
-		// and context cancellation.
+		// and context cancellation. Clear the shared pointers before freeing so
+		// concurrent wake calls cannot touch destroyed C state.
 		a.mu.Lock()
 		a.closed = true
 		a.tapEnabled = false
 		a.mappingActive = false
+		a.tap = nil
+		a.hid = nil
 		a.mu.Unlock()
 		_ = C.uk_hid_remap_caps(0)
 		if hid != nil {
@@ -228,10 +242,6 @@ func (a *adapter) loop(ctx context.Context, ctrlCh <-chan *controlRequest, done 
 		}
 		_ = C.uk_hid_remap_caps(0)
 		sessions.Delete(int64(id))
-		a.mu.Lock()
-		a.tap = nil
-		a.hid = nil
-		a.mu.Unlock()
 		close(done)
 	}()
 
@@ -314,9 +324,19 @@ func (a *adapter) loop(ctx context.Context, ctrlCh <-chan *controlRequest, done 
 			}
 			req.resp <- a.handleControl(req, tap)
 		default:
-			C.uk_tap_run_slice(tap, 0.010)
+			C.uk_tap_run(tap)
 		}
 	}
+}
+
+// wakeTap interrupts the run loop so pending control requests or context
+// cancellation are handled promptly.
+func (a *adapter) wakeTap() {
+	a.mu.Lock()
+	if !a.closed && a.tap != nil {
+		C.uk_tap_wake(a.tap)
+	}
+	a.mu.Unlock()
 }
 
 func (a *adapter) handleControl(req *controlRequest, tap *C.UKTap) error {
@@ -642,6 +662,7 @@ func (a *adapter) requestControl(ctx context.Context, req *controlRequest) error
 	req.resp = make(chan error, 1)
 	select {
 	case ctrlCh <- req:
+		a.wakeTap()
 	case <-done:
 		return errNotRunning()
 	case <-ctx.Done():

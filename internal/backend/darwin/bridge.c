@@ -16,7 +16,9 @@
 #include <IOKit/hidsystem/IOHIDParameter.h>
 #include <IOKit/hidsystem/IOHIDEventSystemClient.h>
 #include <IOKit/hidsystem/IOHIDServiceClient.h>
+#include <fcntl.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 /* Apple's UserKeyMapping encoding: usage page in bits 32..47, usage in bits
    0..15. Caps Lock (page 0x07, usage 0x39) is remapped to F19 (usage 0x6E)
@@ -62,7 +64,37 @@ struct UKTap {
     CFRunLoopSourceRef loop_source;
     CFRunLoopRef runloop;
     CGEventSourceRef source;
+    int wake_fds[2];
+    CFSocketRef wake_socket;
+    CFRunLoopSourceRef wake_source;
 };
+
+static void uk_set_nonblock(int fd) {
+    int flags = fcntl(fd, F_GETFL, 0);
+    if (flags >= 0) {
+        fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    }
+}
+
+static void uk_wake_callback(CFSocketRef socket, CFSocketCallBackType type,
+                             CFDataRef address, const void *data,
+                             void *info) {
+    (void)socket;
+    (void)type;
+    (void)address;
+    (void)data;
+    UKTap *tap = (UKTap *)info;
+    if (tap == NULL) {
+        return;
+    }
+    char buf[64];
+    while (tap->wake_fds[0] >= 0 &&
+           read(tap->wake_fds[0], buf, sizeof(buf)) > 0) {
+    }
+    if (tap->runloop != NULL) {
+        CFRunLoopStop(tap->runloop);
+    }
+}
 
 static CGEventRef uk_tap_callback(CGEventTapProxy proxy, CGEventType type,
                                   CGEventRef event, void *userInfo) {
@@ -123,6 +155,8 @@ UKTap *uk_tap_create(int64_t tap_id, int64_t user_data_tag) {
     }
     tap->id = tap_id;
     tap->user_data_tag = user_data_tag;
+    tap->wake_fds[0] = -1;
+    tap->wake_fds[1] = -1;
 
     /* Synthetic outputs use the combined-session state table (the documented
        choice for posting from within a login session) and are tagged. Queries
@@ -156,9 +190,51 @@ UKTap *uk_tap_create(int64_t tap_id, int64_t user_data_tag) {
         return NULL;
     }
 
+    if (pipe(tap->wake_fds) != 0) {
+        tap->wake_fds[0] = -1;
+        tap->wake_fds[1] = -1;
+        CFRelease(tap->loop_source);
+        CFRelease(tap->port);
+        CFRelease(tap->source);
+        free(tap);
+        return NULL;
+    }
+    uk_set_nonblock(tap->wake_fds[0]);
+    uk_set_nonblock(tap->wake_fds[1]);
+    CFSocketContext wake_ctx = {0, tap, NULL, NULL, NULL};
+    tap->wake_socket = CFSocketCreateWithNative(
+        kCFAllocatorDefault, tap->wake_fds[0], kCFSocketReadCallBack,
+        uk_wake_callback, &wake_ctx);
+    if (tap->wake_socket == NULL) {
+        close(tap->wake_fds[0]);
+        close(tap->wake_fds[1]);
+        tap->wake_fds[0] = -1;
+        tap->wake_fds[1] = -1;
+        CFRelease(tap->loop_source);
+        CFRelease(tap->port);
+        CFRelease(tap->source);
+        free(tap);
+        return NULL;
+    }
+    tap->wake_source = CFSocketCreateRunLoopSource(kCFAllocatorDefault,
+                                                   tap->wake_socket, 0);
+    if (tap->wake_source == NULL) {
+        CFSocketInvalidate(tap->wake_socket);
+        CFRelease(tap->wake_socket);
+        close(tap->wake_fds[1]);
+        tap->wake_fds[0] = -1;
+        tap->wake_fds[1] = -1;
+        CFRelease(tap->loop_source);
+        CFRelease(tap->port);
+        CFRelease(tap->source);
+        free(tap);
+        return NULL;
+    }
+
     tap->runloop = CFRunLoopGetCurrent();
     CFRetain(tap->runloop);
     CFRunLoopAddSource(tap->runloop, tap->loop_source, kCFRunLoopCommonModes);
+    CFRunLoopAddSource(tap->runloop, tap->wake_source, kCFRunLoopCommonModes);
     return tap;
 }
 
@@ -172,6 +248,24 @@ void uk_tap_destroy(UKTap *tap) {
     if (tap->runloop != NULL && tap->loop_source != NULL) {
         CFRunLoopRemoveSource(tap->runloop, tap->loop_source,
                               kCFRunLoopCommonModes);
+    }
+    if (tap->runloop != NULL && tap->wake_source != NULL) {
+        CFRunLoopRemoveSource(tap->runloop, tap->wake_source,
+                              kCFRunLoopCommonModes);
+    }
+    if (tap->wake_source != NULL) {
+        CFRelease(tap->wake_source);
+    }
+    if (tap->wake_socket != NULL) {
+        CFSocketInvalidate(tap->wake_socket);
+        CFRelease(tap->wake_socket);
+        tap->wake_fds[0] = -1;
+    }
+    if (tap->wake_fds[0] >= 0) {
+        close(tap->wake_fds[0]);
+    }
+    if (tap->wake_fds[1] >= 0) {
+        close(tap->wake_fds[1]);
     }
     if (tap->loop_source != NULL) {
         CFRelease(tap->loop_source);
@@ -194,11 +288,20 @@ void uk_tap_enable(UKTap *tap, int enable) {
     }
 }
 
-void uk_tap_run_slice(UKTap *tap, double seconds) {
+void uk_tap_run(UKTap *tap) {
     if (tap == NULL || tap->runloop == NULL) {
         return;
     }
-    CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, true);
+    CFRunLoopRun();
+}
+
+void uk_tap_wake(UKTap *tap) {
+    if (tap == NULL || tap->wake_fds[1] < 0) {
+        return;
+    }
+    const char byte = 1;
+    ssize_t written = write(tap->wake_fds[1], &byte, 1);
+    (void)written;
 }
 
 int uk_tap_post_key(UKTap *tap, uint16_t keycode, int down) {
