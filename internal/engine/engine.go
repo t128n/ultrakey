@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math/bits"
 	"sort"
 )
 
@@ -17,13 +18,77 @@ type Engine struct {
 	state     State
 	physMods  Modifier
 	owned     Modifier
-	down      map[pressID]struct{}
-	downCount map[Key]int
+
+	// Pressed-key bookkeeping uses a dense bitset/count fast path for ordinary
+	// key codes and maps only for larger opaque identities.
+	devices       []deviceState
+	denseCount    [denseKeyLimit]uint16
+	overflowCount map[Key]uint16
 }
 
-type pressID struct {
-	device string
-	key    Key
+const (
+	denseKeyLimit = 1024
+	denseKeyWords = denseKeyLimit / 64
+)
+
+type deviceState struct {
+	id       string
+	dense    [denseKeyWords]uint64
+	overflow map[Key]struct{}
+}
+
+func (d *deviceState) has(key Key) bool {
+	if key < denseKeyLimit {
+		return d.dense[key/64]&(uint64(1)<<(key%64)) != 0
+	}
+	_, ok := d.overflow[key]
+	return ok
+}
+
+func (d *deviceState) add(key Key) bool {
+	if key < denseKeyLimit {
+		bit := uint64(1) << (key % 64)
+		word := key / 64
+		if d.dense[word]&bit != 0 {
+			return false
+		}
+		d.dense[word] |= bit
+		return true
+	}
+	if d.overflow == nil {
+		d.overflow = make(map[Key]struct{})
+	}
+	if _, ok := d.overflow[key]; ok {
+		return false
+	}
+	d.overflow[key] = struct{}{}
+	return true
+}
+
+func (d *deviceState) remove(key Key) bool {
+	if key < denseKeyLimit {
+		bit := uint64(1) << (key % 64)
+		word := key / 64
+		if d.dense[word]&bit == 0 {
+			return false
+		}
+		d.dense[word] &^= bit
+		return true
+	}
+	if _, ok := d.overflow[key]; !ok {
+		return false
+	}
+	delete(d.overflow, key)
+	return true
+}
+
+func (d *deviceState) empty() bool {
+	for _, bits := range d.dense {
+		if bits != 0 {
+			return false
+		}
+	}
+	return len(d.overflow) == 0
 }
 
 // New validates cfg and returns an idle engine.
@@ -72,15 +137,14 @@ func New(cfg Config) (*Engine, error) {
 
 	cfg.Chord = chord
 	return &Engine{
-		cfg:       cfg,
-		capsKey:   cfg.CapsKey,
-		chord:     chord,
-		chordMask: seenMods,
-		escapeKey: cfg.TapKey,
-		tapKey:    tapKey,
-		state:     StateIdle,
-		down:      make(map[pressID]struct{}),
-		downCount: make(map[Key]int),
+		cfg:           cfg,
+		capsKey:       cfg.CapsKey,
+		chord:         chord,
+		chordMask:     seenMods,
+		escapeKey:     cfg.TapKey,
+		tapKey:        tapKey,
+		state:         StateIdle,
+		overflowCount: make(map[Key]uint16),
 	}, nil
 }
 
@@ -112,25 +176,90 @@ func (e *Engine) TapAction() TapAction { return e.cfg.TapAction }
 // or resume so neutral checks reflect reality. It does not release owned
 // modifiers; call Reset for that.
 func (e *Engine) SyncDevice(device string, keys []Key) {
-	for id := range e.down {
-		if id.device != device {
-			continue
-		}
-		delete(e.down, id)
-		if n := e.downCount[id.key] - 1; n > 0 {
-			e.downCount[id.key] = n
-		} else {
-			delete(e.downCount, id.key)
-		}
+	e.clearDevice(device)
+	if len(keys) == 0 {
+		return
 	}
+	d := deviceState{id: device}
 	for _, key := range keys {
-		id := pressID{device: device, key: key}
-		if _, ok := e.down[id]; ok {
-			continue
+		if d.add(key) {
+			e.incCount(key)
 		}
-		e.down[id] = struct{}{}
-		e.downCount[key]++
 	}
+	if !d.empty() {
+		e.devices = append(e.devices, d)
+	}
+}
+
+func (e *Engine) deviceIndex(device string) int {
+	for i := range e.devices {
+		if e.devices[i].id == device {
+			return i
+		}
+	}
+	return -1
+}
+
+func (e *Engine) clearDevice(device string) {
+	idx := e.deviceIndex(device)
+	if idx < 0 {
+		return
+	}
+	d := &e.devices[idx]
+	for word, wordBits := range d.dense {
+		for wordBits != 0 {
+			bit := wordBits & -wordBits
+			key := Key(word*64) + Key(bits.TrailingZeros64(bit))
+			e.decCount(key)
+			wordBits &^= bit
+		}
+	}
+	for key := range d.overflow {
+		e.decCount(key)
+	}
+	copy(e.devices[idx:], e.devices[idx+1:])
+	e.devices = e.devices[:len(e.devices)-1]
+}
+
+func (e *Engine) countFor(key Key) uint16 {
+	if key < denseKeyLimit {
+		return e.denseCount[key]
+	}
+	return e.overflowCount[key]
+}
+
+func (e *Engine) incCount(key Key) {
+	if key < denseKeyLimit {
+		e.denseCount[key]++
+		return
+	}
+	e.overflowCount[key]++
+}
+
+func (e *Engine) decCount(key Key) {
+	if key < denseKeyLimit {
+		if e.denseCount[key] > 0 {
+			e.denseCount[key]--
+		}
+		return
+	}
+	if n := e.overflowCount[key]; n > 1 {
+		e.overflowCount[key] = n - 1
+	} else {
+		delete(e.overflowCount, key)
+	}
+}
+
+func (e *Engine) hasPressed() bool {
+	if len(e.devices) != 0 {
+		return true
+	}
+	for _, n := range e.overflowCount {
+		if n > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // State returns the current lifecycle state.
@@ -145,13 +274,16 @@ func (e *Engine) PhysicalMods() Modifier { return e.physMods }
 // PressedKeys returns the currently tracked pressed key codes in sorted order.
 // It is intended for debug snapshots and diagnostics.
 func (e *Engine) PressedKeys() []Key {
-	seen := make(map[Key]bool, len(e.down))
-	for id := range e.down {
-		seen[id.key] = true
+	keys := make([]Key, 0, len(e.devices))
+	for slot, n := range e.denseCount {
+		if n > 0 {
+			keys = append(keys, Key(slot))
+		}
 	}
-	keys := make([]Key, 0, len(seen))
-	for key := range seen {
-		keys = append(keys, key)
+	for key, n := range e.overflowCount {
+		if n > 0 {
+			keys = append(keys, key)
+		}
 	}
 	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
 	return keys
@@ -165,7 +297,7 @@ func (e *Engine) Handle(ev Event) Decision {
 
 	oldPhys := e.physMods
 	newPhys := ev.PhysicalMods
-	wasDown := e.downCount[ev.Key] > 0
+	wasDown := e.countFor(ev.Key) > 0
 	e.trackPressed(ev)
 
 	if e.state == StateSuspended {
@@ -263,7 +395,7 @@ func (e *Engine) commitChord(ev Event) Decision {
 
 func (e *Engine) releaseChord(physMods Modifier) Decision {
 	ownedBefore := e.owned
-	var outputs []OutputEvent
+	outputs := make([]OutputEvent, 0, len(e.chord))
 	for i := len(e.chord) - 1; i >= 0; i-- {
 		cm := e.chord[i]
 		if ownedBefore&cm.Mod == 0 {
@@ -298,23 +430,28 @@ func (e *Engine) tapDecision() Decision {
 }
 
 func (e *Engine) trackPressed(ev Event) {
-	id := pressID{device: ev.DeviceID, key: ev.Key}
 	switch ev.Kind {
 	case KeyDown:
-		if _, ok := e.down[id]; ok {
-			return
+		idx := e.deviceIndex(ev.DeviceID)
+		if idx < 0 {
+			e.devices = append(e.devices, deviceState{id: ev.DeviceID})
+			idx = len(e.devices) - 1
 		}
-		e.down[id] = struct{}{}
-		e.downCount[ev.Key]++
+		if e.devices[idx].add(ev.Key) {
+			e.incCount(ev.Key)
+		}
 	case KeyUp:
-		if _, ok := e.down[id]; !ok {
+		idx := e.deviceIndex(ev.DeviceID)
+		if idx < 0 {
 			return
 		}
-		delete(e.down, id)
-		if n := e.downCount[ev.Key] - 1; n > 0 {
-			e.downCount[ev.Key] = n
-		} else {
-			delete(e.downCount, ev.Key)
+		if !e.devices[idx].remove(ev.Key) {
+			return
+		}
+		e.decCount(ev.Key)
+		if e.devices[idx].empty() {
+			copy(e.devices[idx:], e.devices[idx+1:])
+			e.devices = e.devices[:len(e.devices)-1]
 		}
 	}
 }
@@ -356,7 +493,7 @@ func (e *Engine) Resume() error {
 	if e.state != StateSuspended {
 		return ErrNotSuspended
 	}
-	if len(e.down) != 0 || e.physMods != 0 {
+	if e.hasPressed() || e.physMods != 0 {
 		return ErrNotNeutral
 	}
 	e.state = StateIdle
@@ -367,17 +504,7 @@ func (e *Engine) Resume() error {
 // DeviceLost forgets keys tracked for a removed device. If a gesture is in
 // progress it resets ownership and suspends, returning cleanup outputs.
 func (e *Engine) DeviceLost(device string, physicalMods Modifier) []OutputEvent {
-	for id := range e.down {
-		if id.device != device {
-			continue
-		}
-		delete(e.down, id)
-		if n := e.downCount[id.key] - 1; n > 0 {
-			e.downCount[id.key] = n
-		} else {
-			delete(e.downCount, id.key)
-		}
-	}
+	e.clearDevice(device)
 	e.physMods = physicalMods
 	if e.state == StateArmed || e.state == StateChorded {
 		return e.Reset(physicalMods)
