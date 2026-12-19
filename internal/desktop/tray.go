@@ -30,10 +30,31 @@ func RunTray(ctx context.Context, ctrl *Controller, devMode bool) {
 		quitItem   *systray.MenuItem
 		devItems   []*systray.MenuItem
 		refreshMu  sync.Mutex
+
+		lastStrings = make(map[string]string)
+		lastFlags   = make(map[string]bool)
+		lastDev     []string
 	)
 	debugLabels := []string{
 		"State", "Backend", "Engine", "Permissions", "Wizard", "Settings",
 		"Login", "Device", "Message", "Process", "Config", "Control", "Details",
+	}
+	// Systray setters synchronously dispatch to the main thread
+	// (performSelectorOnMainThread waitUntilDone:YES), so avoid issuing them
+	// on every dev refresh when the label is unchanged.
+	changedString := func(key, value string) bool {
+		if prev, ok := lastStrings[key]; ok && prev == value {
+			return false
+		}
+		lastStrings[key] = value
+		return true
+	}
+	changedFlag := func(key string, value bool) bool {
+		if prev, ok := lastFlags[key]; ok && prev == value {
+			return false
+		}
+		lastFlags[key] = value
+		return true
 	}
 	refresh := func() {
 		refreshMu.Lock()
@@ -64,52 +85,80 @@ func RunTray(ctx context.Context, ctrl *Controller, devMode bool) {
 			title = view.Message
 			tooltip = view.Message
 		}
-		statusItem.SetTitle(title)
-		statusItem.SetTooltip(tooltip)
+		if changedString("status.title", title) {
+			statusItem.SetTitle(title)
+		}
+		if changedString("status.tooltip", tooltip) {
+			statusItem.SetTooltip(tooltip)
+		}
 
 		if pauseItem != nil {
-			pauseItem.SetTitle(pauseTitle(view.State))
-			if view.State == "stopped" {
-				pauseItem.Hide()
-			} else {
-				pauseItem.Show()
+			if changedString("pause.title", pauseTitle(view.State)) {
+				pauseItem.SetTitle(pauseTitle(view.State))
+			}
+			paused := view.State == "stopped"
+			if changedFlag("pause.hidden", paused) {
+				if paused {
+					pauseItem.Hide()
+				} else {
+					pauseItem.Show()
+				}
 			}
 		}
 		if escapeItem != nil {
-			if view.TapAction == "escape" {
-				escapeItem.Check()
-			} else {
-				escapeItem.Uncheck()
+			checked := view.TapAction == "escape"
+			if changedFlag("escape.checked", checked) {
+				if checked {
+					escapeItem.Check()
+				} else {
+					escapeItem.Uncheck()
+				}
 			}
 		}
 		if capsItem != nil {
-			capsItem.Show()
-			capsItem.SetTitle("Caps Lock")
-			if view.TapAction == "capslock" {
-				capsItem.Check()
-			} else {
-				capsItem.Uncheck()
+			if changedFlag("caps.shown", true) {
+				capsItem.Show()
+			}
+			if changedString("caps.title", "Caps Lock") {
+				capsItem.SetTitle("Caps Lock")
+			}
+			checked := view.TapAction == "capslock"
+			if changedFlag("caps.checked", checked) {
+				if checked {
+					capsItem.Check()
+				} else {
+					capsItem.Uncheck()
+				}
 			}
 		}
 		if loginItem != nil {
-			if view.LoginItem {
-				loginItem.Check()
-			} else {
-				loginItem.Uncheck()
+			if changedFlag("login.checked", view.LoginItem) {
+				if view.LoginItem {
+					loginItem.Check()
+				} else {
+					loginItem.Uncheck()
+				}
 			}
+			loginTooltip := "Start Ultrakey when you log in"
 			if view.LoginItemError != "" {
-				loginItem.SetTooltip(view.LoginItemError)
-			} else {
-				loginItem.SetTooltip("Start Ultrakey when you log in")
+				loginTooltip = view.LoginItemError
+			}
+			if changedString("login.tooltip", loginTooltip) {
+				loginItem.SetTooltip(loginTooltip)
 			}
 		}
 		if len(devItems) > 0 {
 			lines := debugMenuLines(ctrl.DebugSnapshot())
 			for i, item := range devItems {
-				if i < len(lines) {
-					item.SetTitle(lines[i])
+				if i >= len(lines) {
+					continue
 				}
+				if i < len(lastDev) && lastDev[i] == lines[i] {
+					continue
+				}
+				item.SetTitle(lines[i])
 			}
+			lastDev = lines
 		}
 	}
 	onReady := func() {
