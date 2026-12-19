@@ -170,7 +170,8 @@ diagnostic data in the input callback path. `ultrakey debug --json` and
 `mise run debug` expose the snapshot headlessly; dev builds add a live
 `Developer` tray submenu. The control path
 uses per-user files (`cmd-*.json` / `resp-*.json`, 0600 in a 0700 directory);
-the server polls on a separate goroutine and calls controller methods that
+the server watches that directory on a separate goroutine (native OS file
+notifications, with a polling fallback) and calls controller methods that
 serialize on the adapter input loop. No network sockets or telemetry exist.
 
 ## Privacy and security properties

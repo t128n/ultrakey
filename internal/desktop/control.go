@@ -56,8 +56,8 @@ type ControlResponse struct {
 
 type controlHandler func(ctx context.Context, action, value string) (StatusView, error)
 
-// ControlServer polls the per-user control directory. It performs disk I/O
-// only on its own goroutine, never on the input loop.
+// ControlServer watches the per-user control directory for new command files.
+// It performs disk I/O only on its own goroutine, never on the input loop.
 type ControlServer struct {
 	Dir     string
 	handler controlHandler
@@ -70,7 +70,7 @@ func NewControlServer(dir string, handler func(ctx context.Context, action, valu
 	return &ControlServer{Dir: dir, handler: handler}
 }
 
-// Start creates the directory and starts the polling goroutine.
+// Start creates the directory and starts the watcher goroutine.
 func (s *ControlServer) Start(parent context.Context) error {
 	if s.handler == nil {
 		return errors.New("desktop: control handler is nil")
@@ -86,7 +86,7 @@ func (s *ControlServer) Start(parent context.Context) error {
 	return nil
 }
 
-// Close stops the polling goroutine and removes stale control files.
+// Close stops the watcher goroutine and removes stale control files.
 func (s *ControlServer) Close() error {
 	if s.cancel != nil {
 		s.cancel()
@@ -99,7 +99,33 @@ func (s *ControlServer) Close() error {
 
 func (s *ControlServer) loop(ctx context.Context) {
 	defer close(s.done)
-	ticker := time.NewTicker(25 * time.Millisecond)
+	w, err := newDirWatcher(s.Dir)
+	if err != nil {
+		s.loopPolling(ctx)
+		return
+	}
+	defer w.Close()
+	s.poll(ctx)
+	for {
+		if err := w.Wait(ctx); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			// A watcher failure falls back to polling rather than stopping
+			// the local control path.
+			s.loopPolling(ctx)
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		s.poll(ctx)
+	}
+}
+
+func (s *ControlServer) loopPolling(ctx context.Context) {
+	s.poll(ctx)
+	ticker := time.NewTicker(controlPollFallback)
 	defer ticker.Stop()
 	for {
 		select {
@@ -188,32 +214,68 @@ func (c *ControlClient) Do(ctx context.Context, action, value string) (ControlRe
 	defer func() { _ = os.Remove(cmdPath) }()
 
 	respPath := filepath.Join(c.Dir, "resp-"+id+".json")
-	ticker := time.NewTicker(15 * time.Millisecond)
+	checkResponse := func() (ControlResponse, bool, error) {
+		data, err := os.ReadFile(respPath)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return ControlResponse{}, false, nil
+			}
+			return ControlResponse{}, false, fmt.Errorf("control: read response: %w", err)
+		}
+		_ = os.Remove(respPath)
+		var resp ControlResponse
+		if err := json.Unmarshal(data, &resp); err != nil {
+			return ControlResponse{}, false, fmt.Errorf("control: parse response: %w", err)
+		}
+		if resp.ID != id {
+			return ControlResponse{}, false, errors.New("control: response id mismatch")
+		}
+		return resp, true, nil
+	}
+	timeoutErr := func() error {
+		return &backend.Error{
+			Kind:    backend.ErrNotRunning,
+			Message: "Ultrakey is not running or not responding",
+			Err:     ctx.Err(),
+		}
+	}
+
+	w, werr := newDirWatcher(c.Dir)
+	if werr == nil {
+		defer w.Close()
+	}
+	if resp, ok, err := checkResponse(); err != nil {
+		return ControlResponse{}, err
+	} else if ok {
+		return resp, nil
+	}
+	if werr == nil {
+		for {
+			if err := w.Wait(ctx); err != nil {
+				if ctx.Err() != nil {
+					return ControlResponse{}, timeoutErr()
+				}
+				break
+			}
+			if resp, ok, err := checkResponse(); err != nil {
+				return ControlResponse{}, err
+			} else if ok {
+				return resp, nil
+			}
+		}
+	}
+	ticker := time.NewTicker(controlClientPollFallback)
 	defer ticker.Stop()
 	for {
-		data, err := os.ReadFile(respPath)
-		if err == nil {
-			_ = os.Remove(respPath)
-			var resp ControlResponse
-			if err := json.Unmarshal(data, &resp); err != nil {
-				return ControlResponse{}, fmt.Errorf("control: parse response: %w", err)
-			}
-			if resp.ID != id {
-				return ControlResponse{}, errors.New("control: response id mismatch")
-			}
-			return resp, nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return ControlResponse{}, fmt.Errorf("control: read response: %w", err)
-		}
 		select {
 		case <-ctx.Done():
-			return ControlResponse{}, &backend.Error{
-				Kind:    backend.ErrNotRunning,
-				Message: "Ultrakey is not running or not responding",
-				Err:     ctx.Err(),
-			}
+			return ControlResponse{}, timeoutErr()
 		case <-ticker.C:
+			if resp, ok, err := checkResponse(); err != nil {
+				return ControlResponse{}, err
+			} else if ok {
+				return resp, nil
+			}
 		}
 	}
 }

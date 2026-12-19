@@ -24,9 +24,10 @@ only UI surface; no CLI command edits a configuration file by hand.
 
 The running instance owns a per-user control directory under the config
 directory (`ControlDir`, mode `0700`). The CLI writes an atomic command file
-and waits for an atomic response; the server polls on its own goroutine, never
-on the input loop. This works without a tray on Linux and avoids network
-sockets/ports.
+and waits for an atomic response; the server watches the directory on its own
+goroutine, never on the input loop, and falls back to polling if native file
+notifications are unavailable. This works without a tray on Linux and avoids
+network sockets/ports.
 
 Commands:
 
