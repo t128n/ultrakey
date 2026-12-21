@@ -115,6 +115,9 @@ per-platform steps in the docs above.
 
 ## Docs
 
+- [`site/`](site/) — user documentation site (Astro Starlight, t128n design
+  language): install, setup per platform, usage, CLI and files reference.
+  `cd site && mise run dev`.
 - [`docs/architecture.md`](docs/architecture.md) — engine, adapter, control,
   security/privacy invariants
 - [`docs/validation.md`](docs/validation.md) — required hardware/OS matrix,

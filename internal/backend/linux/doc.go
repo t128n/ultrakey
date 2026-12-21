@@ -125,8 +125,8 @@
 // and to /dev/uinput, and the kernel must provide the uinput module. This
 // package never calls chmod/chown and never writes udev rules; permission
 // failures return backend.Error with Kind backend.ErrPermission and point at
-// docs/linux.md and device access (for example membership in an input/uinput
-// group or a user-installed udev rule granting access).
+// docs/platform/linux.md and explicit device access (for example a temporary
+// ACL or a user-installed udev rule granting access).
 //
 // # Verification status and hardware risks
 //

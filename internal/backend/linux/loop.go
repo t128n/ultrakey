@@ -178,7 +178,7 @@ func (l *inputLoop) handleUinputWriteFailure(dec *engine.Decision, applied int) 
 	}
 	err := &backend.Error{
 		Message: "Virtual keyboard write failed; native keyboard restored. Check /dev/uinput access and kernel uinput support, " +
-			"then restart Ultrakey or choose Restore and Resume. See docs/linux.md.",
+			"then restart Ultrakey or choose Restore and Resume. See docs/platform/linux.md.",
 	}
 	l.failStop(err)
 	return err
@@ -534,7 +534,7 @@ func (l *inputLoop) initialSetup(ctx context.Context, enabled bool) error {
 		destroyUinputDevice(ui.fd)
 		_ = unix.Close(phys.fd)
 		return &backend.Error{
-			Message: fmt.Sprintf("Cannot read keyboard state from %s after grabbing it (%v); the keyboard was released, retry Start. See docs/linux.md.", phys.path, err),
+			Message: fmt.Sprintf("Cannot read keyboard state from %s after grabbing it (%v); the keyboard was released, retry Start. See docs/platform/linux.md.", phys.path, err),
 			Err:     err,
 		}
 	}
@@ -587,7 +587,7 @@ func (l *inputLoop) setupForResume(ctx context.Context) error {
 		destroyUinputDevice(ui.fd)
 		_ = unix.Close(phys.fd)
 		return &backend.Error{
-			Message: fmt.Sprintf("Cannot read keyboard state from %s after grabbing it (%v); the keyboard was released, retry Resume. See docs/linux.md.", phys.path, err),
+			Message: fmt.Sprintf("Cannot read keyboard state from %s after grabbing it (%v); the keyboard was released, retry Resume. See docs/platform/linux.md.", phys.path, err),
 			Err:     err,
 		}
 	}

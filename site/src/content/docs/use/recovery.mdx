@@ -1,0 +1,64 @@
+---
+title: Pause, restore and undo
+description: Get the native keyboard back, for a moment or for good, on every platform.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+A keyboard tool needs a reliable way out. Ultrakey has three, from lightest to
+strongest.
+
+| | Keys still go through Ultrakey | Remembered on next launch |
+| --- | --- | --- |
+| **Pause** (`ultrakey pause`) | Yes, unchanged | Yes, starts paused |
+| **Restore** (`ultrakey restore`) | No, fully native | Yes, starts paused |
+| **Quit** | No, process exits | No change |
+
+## Pause
+
+Choose **Pause** or run `ultrakey pause`. Caps Lock and every other key behave
+normally. **Resume** needs all keys released; if one is held, Ultrakey says so
+and stays paused.
+
+## Restore
+
+`ultrakey restore` is the emergency exit. It releases every modifier Ultrakey
+holds and hands the keyboard straight back to the system: on macOS it removes
+the Caps Lock mapping and turns the event tap off, on Linux it releases the
+keyboard and removes the virtual one. If Ultrakey isn't running, the keyboard
+is already native and the command says so.
+
+## Quit
+
+**Quit** in the menu, or `Ctrl+C` / `SIGTERM` for a terminal session, cleans
+up the same way and exits.
+
+## Undo everything
+
+<Tabs syncKey="os">
+  <TabItem label="macOS">
+    - Turn off launch at login: `ultrakey login off`, or remove Ultrakey in
+      **System Settings › General › Login Items**.
+    - Revoke access in **System Settings › Privacy & Security ›
+      Accessibility**.
+    - After a force quit, the Caps Lock mapping can remain until you restart
+      the Mac or start Ultrakey again, which clears it.
+  </TabItem>
+  <TabItem label="Windows">
+    - Turn off launch at login: `ultrakey login off`, or delete the `Ultrakey`
+      value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+    - Nothing else is installed: no driver, service or registry change beyond
+      that entry.
+  </TabItem>
+  <TabItem label="Linux">
+    - Turn off launch at login: `ultrakey login off`, or delete
+      `~/.config/autostart/ultrakey.desktop`.
+    - Remove device access: `sudo setfacl -x u:$USER /dev/input/eventN
+      /dev/uinput`, or reboot.
+    - If you installed the example udev rule, delete
+      `/etc/udev/rules.d/99-ultrakey-input.rules` and run
+      `sudo udevadm control --reload-rules && sudo udevadm trigger`.
+  </TabItem>
+</Tabs>
+
+Settings live in one small file; see [Files and settings](/reference/files/).

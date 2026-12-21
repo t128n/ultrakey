@@ -1,0 +1,88 @@
+---
+title: Install
+description: Build Ultrakey from source with mise on macOS, Windows or Linux.
+---
+
+import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+There are no published releases yet. Build Ultrakey from source; the same
+commands work on all three platforms.
+
+## Requirements
+
+- [mise](https://mise.jdx.dev/), which installs the pinned Go toolchain.
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`), for cgo.
+- **Windows and Linux:** nothing else. Both builds are pure Go; the Linux tray
+  talks D-Bus directly and needs no GTK.
+
+## Build and run
+
+<Steps>
+
+1. Clone the repository and install the toolchain:
+
+   ```sh
+   git clone https://github.com/t128n/ultrakey.git
+   cd ultrakey
+   mise trust mise.toml
+   mise install
+   ```
+
+   `mise install` never installs a login item, requests permissions or grabs
+   a keyboard.
+
+2. Start Ultrakey:
+
+   ```sh
+   mise run dev
+   ```
+
+   On macOS this builds an ad-hoc signed `.app` bundle and opens it. The
+   icon appears in the menu bar or system tray. Development builds also show
+   a **Developer** submenu with live internals.
+
+3. Finish the setup for your platform, then hold Caps Lock and press a key.
+
+</Steps>
+
+<Tabs syncKey="os">
+  <TabItem label="macOS">
+    Grant Accessibility access. Ultrakey opens a small window that walks you
+    through it. See [macOS setup](/start/macos/).
+  </TabItem>
+  <TabItem label="Windows">
+    Nothing to grant. See [Windows setup](/start/windows/) for the limits of
+    low-level keyboard hooks.
+  </TabItem>
+  <TabItem label="Linux">
+    Give your user access to one keyboard and `/dev/uinput`. See
+    [Linux setup](/start/linux/).
+  </TabItem>
+</Tabs>
+
+## Put the command on your PATH
+
+```sh
+mise run build
+```
+
+This writes `./ultrakey` (`ultrakey.exe` on Windows). Move it onto your
+`PATH` to use the [commands](/reference/cli/) from any terminal. On macOS the
+binary inside the app works too: `dist/Ultrakey.app/Contents/MacOS/ultrakey`.
+
+## Build a package
+
+```sh
+mise run package
+```
+
+This writes a native artifact to `dist/`:
+
+| Platform | Artifact |
+| --- | --- |
+| macOS | `ultrakey-<version>-darwin-<arch>.zip` with `Ultrakey.app` |
+| Windows | `ultrakey-<version>-windows-<arch>.zip`, plus an Inno Setup script for a per-user installer |
+| Linux | `ultrakey-<version>-linux-<arch>.tar.gz` with the binary, desktop entry and permission example |
+
+Other tasks: `mise run check` (format, vet, tests; no device access),
+`mise run build`, and `mise run debug` for a JSON snapshot of internals.

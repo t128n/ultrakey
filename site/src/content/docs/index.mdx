@@ -1,0 +1,47 @@
+---
+title: Ultrakey
+description: Hold Caps Lock and press a key to send a four-modifier chord. A small, local desktop utility for macOS, Windows and Linux.
+tableOfContents: false
+head:
+  - tag: title
+    content: Ultrakey — Caps Lock chords for macOS, Windows and Linux
+editUrl: false
+---
+
+import Lead from "@/components/Lead.astro";
+import { ChordDemo } from "@/components/ChordDemo";
+import { LinkCard, CardGrid } from "@astrojs/starlight/components";
+
+<Lead />
+
+<ChordDemo client:load />
+
+:::caution[Implementation preview]
+Ultrakey builds and passes its tests on all three platforms, but it hasn't
+been validated on real keyboards yet. There are no published releases;
+[build it from source](/start/install/). Keep the
+[undo paths](/use/recovery/) at hand.
+:::
+
+## What it does
+
+- **Hold Caps Lock + a key.** The focused app receives that key with the
+  [default chord](/use/chords/) added. Ultrakey stores no shortcuts: you
+  bind them in each app's own settings.
+- **Tap Caps Lock alone.** Sends Escape on release, or toggles Caps Lock if
+  you prefer.
+- **One menu.** Status, Pause, Tap action, Launch at login and Quit live in
+  the [tray menu](/use/tray-menu/). Every action is also a
+  [command](/reference/cli/).
+
+No network access, telemetry, key logging, clipboard access, macros or
+driver. See [Privacy and scope](/reference/privacy/).
+
+## Next
+
+<CardGrid>
+  <LinkCard title="Install" href="/start/install/" description="Build from source with mise on macOS, Windows or Linux." />
+  <LinkCard title="Chords and taps" href="/use/chords/" description="What each platform sends, and how to bind it in apps." />
+  <LinkCard title="Pause, restore and undo" href="/use/recovery/" description="Get the native keyboard back, instantly or for good." />
+  <LinkCard title="Command line" href="/reference/cli/" description="status, pause, resume, restore, tap, login, debug." />
+</CardGrid>

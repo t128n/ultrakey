@@ -1,0 +1,38 @@
+---
+title: Tray menu
+description: Every item in Ultrakey's one menu, and what the status rows mean.
+---
+
+import { Image } from "astro:assets";
+import running from "../../../../../docs/screenshots/tray-running-light.png";
+import error from "../../../../../docs/screenshots/tray-error-light.png";
+
+Ultrakey has a single menu in the menu bar (macOS) or system tray (Windows,
+Linux). There is no main window or settings window.
+
+<figure>
+  <Image src={running} alt="Ultrakey menu: Running, Pause, Tap action, Launch at login, Quit" width={560} />
+  <figcaption>Running. A preview of the menu's layout and labels, not a screen capture.</figcaption>
+</figure>
+
+| Item | What it does |
+| --- | --- |
+| Status | The first rows. `Running`, `Paused` or `Stopped`, or a short headline for a setup problem. Details appear on up to three rows below; hover them for the full message. |
+| Pause / Resume / Retry | `Pause` suspends remapping and keeps typing normal. `Resume` starts it again. After a setup problem the item reads `Retry`. Pause and Resume are remembered across restarts. |
+| Tap action | `Escape` (default) or `Caps Lock`: what a tap on Caps Lock alone does. |
+| Launch at login | Starts Ultrakey when you log in. Off until you turn it on. |
+| Developer | Development builds only: live internals for debugging. |
+| Quit | Stops remapping, releases every key Ultrakey holds and exits. |
+
+## When something needs attention
+
+Setup problems stay visible in the menu even when remapping can't start. The
+headline names the problem; the rows below say what to do next.
+
+<figure>
+  <Image src={error} alt="Ultrakey menu with the headline Accessibility permission required, two detail rows, and Retry" width={560} />
+  <figcaption>Missing Accessibility access on macOS.</figcaption>
+</figure>
+
+The full message is also in `ultrakey status`. For common messages, see
+[Troubleshooting](/use/troubleshooting/).
