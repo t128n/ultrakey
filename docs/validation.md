@@ -135,8 +135,17 @@ Recorded 2026-12-19 on the development host (macOS 27.0.1 arm64, Apple clang
 - `mise run smoke` without `ULTRAKEY_SMOKE=1` — refuses (exit 2) as designed;
   the real-device smoke was **NOT RUN** (explicit authorization required).
 
-Native CI/release workflows are committed but have not executed here (remote
-is unpushed and signing/notarization secrets are not present). Native
-runtime/permission testing on Windows and Linux, macOS TCC/Caps hardware
+CI (`.github/workflows/ci.yml`) is triggered on push and pull requests to
+`origin/main`, but no run has completed successfully yet: recent runs did not
+start their jobs, so there is no CI result to cite. The release workflow has
+not run: no tags or releases exist and signing/notarization secrets are not
+configured.
+
+Known limitation: `mise run check` has not been validated on Windows. The repo
+has no `.gitattributes`, so Windows checkouts may get CRLF line endings, and
+`tools/fmtcheck` compares raw bytes against `go/format` output, which likely
+makes the format check fail there (tracked in #5, closed as not planned).
+
+Native runtime/permission testing on Windows and Linux, macOS TCC/Caps hardware
 testing, and every item in the manual matrix remain **NOT RUN** until a person
 performs them on the target matrix.
