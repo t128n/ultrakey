@@ -132,7 +132,10 @@ go test ./...                          # host (macOS uses cgo)
 
 ## Packaging and signing
 
-`mise run package` builds a native artifact for the current OS:
+`mise run package` builds a native artifact for the current OS. Set
+`ULTRAKEY_TARGET=os/arch` (for example `linux/arm64` or `windows/amd64`) to
+cross-build instead; Linux and Windows targets build from any host, `darwin`
+targets only on macOS:
 
 - **macOS**: `dist/Ultrakey.app` and `ultrakey-<version>-darwin-<arch>.zip`.
   `Info.plist` sets `LSUIElement` (no Dock icon) and the provisional bundle ID

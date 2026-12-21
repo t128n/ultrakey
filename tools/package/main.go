@@ -1,4 +1,5 @@
-// Command package builds a native Ultrakey artifact for the current OS.
+// Command package builds an Ultrakey artifact for the current OS, or for the
+// GOOS/GOARCH named by ULTRAKEY_TARGET (for example linux/arm64).
 // It performs no signing unless the release-only environment variables are set.
 package main
 
@@ -26,6 +27,25 @@ func main() {
 
 var safeVersion = regexp.MustCompile(`^[A-Za-z0-9._+-]+$`)
 
+// target is the platform an artifact is built for.
+type target struct{ os, arch string }
+
+// parseTarget reads ULTRAKEY_TARGET ("os/arch"); empty means the host.
+// macOS needs cgo, so a darwin target builds only on a macOS host.
+func parseTarget(s string) (target, error) {
+	if s == "" {
+		return target{runtime.GOOS, runtime.GOARCH}, nil
+	}
+	goos, goarch, ok := strings.Cut(s, "/")
+	if !ok || goos == "" || goarch == "" {
+		return target{}, fmt.Errorf("ULTRAKEY_TARGET %q is not os/arch", s)
+	}
+	if goos == "darwin" && runtime.GOOS != "darwin" {
+		return target{}, fmt.Errorf("darwin targets build only on macOS")
+	}
+	return target{goos, goarch}, nil
+}
+
 func run() error {
 	version := os.Getenv("ULTRAKEY_VERSION")
 	if version == "" {
@@ -37,25 +57,34 @@ func run() error {
 	if _, err := os.Stat("go.mod"); err != nil {
 		return fmt.Errorf("run from the repository root: %w", err)
 	}
+	t, err := parseTarget(os.Getenv("ULTRAKEY_TARGET"))
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll("dist", 0o755); err != nil {
 		return err
 	}
 
-	switch runtime.GOOS {
+	switch t.os {
 	case "darwin":
-		return packageDarwin(version)
+		return packageDarwin(t, version)
 	case "windows":
-		return packageWindows(version)
+		return packageWindows(t, version)
 	case "linux":
-		return packageLinux(version)
+		return packageLinux(t, version)
 	default:
-		return fmt.Errorf("no packager for %s", runtime.GOOS)
+		return fmt.Errorf("no packager for %s", t.os)
 	}
 }
 
-func goBuild(out, version string) error {
+func goBuild(t target, out, version string) error {
 	args := []string{"build", "-trimpath", "-ldflags", "-X main.version=" + version, "-o", out, "./cmd/ultrakey"}
 	cmd := exec.Command("go", args...)
+	cmd.Env = append(os.Environ(), "GOOS="+t.os, "GOARCH="+t.arch)
+	if t.os != "darwin" {
+		// Windows and Linux builds are pure Go, which also lets them cross-compile.
+		cmd.Env = append(cmd.Env, "CGO_ENABLED=0")
+	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -74,7 +103,7 @@ func runCmd(name string, args ...string) error {
 	return nil
 }
 
-func packageDarwin(version string) error {
+func packageDarwin(t target, version string) error {
 	app := filepath.Join("dist", "Ultrakey.app")
 	contents := filepath.Join(app, "Contents")
 	macOS := filepath.Join(contents, "MacOS")
@@ -86,7 +115,7 @@ func packageDarwin(version string) error {
 		}
 	}
 	bin := filepath.Join(macOS, "ultrakey")
-	if err := goBuild(bin, version); err != nil {
+	if err := goBuild(t, bin, version); err != nil {
 		return err
 	}
 
@@ -129,7 +158,7 @@ func packageDarwin(version string) error {
 		fmt.Fprintln(os.Stderr, "package: note: unsigned app bundle (set MACOS_SIGN_IDENTITY in a release job)")
 	}
 
-	zipPath := filepath.Join("dist", fmt.Sprintf("ultrakey-%s-darwin-%s.zip", version, runtime.GOARCH))
+	zipPath := filepath.Join("dist", fmt.Sprintf("ultrakey-%s-darwin-%s.zip", version, t.arch))
 	if profile := os.Getenv("MACOS_NOTARY_PROFILE"); profile != "" {
 		preZip := filepath.Join("dist", "notarize.zip")
 		_ = os.Remove(preZip)
@@ -204,9 +233,9 @@ func zipDarwin(app, zipPath string) error {
 	return zipTree(zipPath, "Ultrakey.app", app)
 }
 
-func packageWindows(version string) error {
+func packageWindows(t target, version string) error {
 	exe := filepath.Join("dist", "ultrakey.exe")
-	if err := goBuild(exe, version); err != nil {
+	if err := goBuild(t, exe, version); err != nil {
 		return err
 	}
 	if pfx := os.Getenv("WINDOWS_SIGN_PFX"); pfx != "" {
@@ -223,7 +252,7 @@ func packageWindows(version string) error {
 			return err
 		}
 	}
-	zipPath := filepath.Join("dist", fmt.Sprintf("ultrakey-%s-windows-%s.zip", version, runtime.GOARCH))
+	zipPath := filepath.Join("dist", fmt.Sprintf("ultrakey-%s-windows-%s.zip", version, t.arch))
 	_ = os.Remove(zipPath)
 	files := map[string]string{
 		"ultrakey.exe":                  exe,
@@ -241,12 +270,12 @@ func packageWindows(version string) error {
 	return nil
 }
 
-func packageLinux(version string) error {
+func packageLinux(t target, version string) error {
 	bin := filepath.Join("dist", "ultrakey")
-	if err := goBuild(bin, version); err != nil {
+	if err := goBuild(t, bin, version); err != nil {
 		return err
 	}
-	tarPath := filepath.Join("dist", fmt.Sprintf("ultrakey-%s-linux-%s.tar.gz", version, runtime.GOARCH))
+	tarPath := filepath.Join("dist", fmt.Sprintf("ultrakey-%s-linux-%s.tar.gz", version, t.arch))
 	_ = os.Remove(tarPath)
 	out, err := os.Create(tarPath)
 	if err != nil {
