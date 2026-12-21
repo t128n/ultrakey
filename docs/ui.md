@@ -9,7 +9,7 @@ or hidden.
 
 | Item | Behavior / copy |
 | --- | --- |
-| Status | Disabled row: `Running`, `Paused`, or the actionable error message (for example `Accessibility permission required...`). Action errors such as a non-neutral Resume replace the label until cleared. |
+| Status | Disabled headline row plus up to three disabled detail rows. The headline is `Running`, `Paused`, or `Stopped`; on a setup error it is the message's short leading clause (for example `Accessibility permission required`), or `Setup required` when there is none. The rest of the message, including action errors such as a non-neutral Resume, is word-wrapped at 44 characters into the detail rows and clipped with `…` after three rows. Native menu rows never wrap, so this keeps the menu at its normal width. The full message stays in the row tooltips and in `ultrakey status`. The tray icon tooltip reads `Ultrakey — <headline>`. |
 | Pause / Resume / Retry | `Pause` while running, `Resume` while paused, `Retry` after a setup error. Persists `enabled` for Pause/Resume. |
 | Tap action | Submenu with checkable `Escape` (default) and `Caps Lock`; both are selectable without extra flags. |
 | Launch at login | Checkbox read from the OS launch item (`SMAppService` on macOS, per-user `HKCU\...\Run` on Windows, XDG autostart on Linux). Off by default. Errors surface in status; the checkbox stays synced to OS state. |

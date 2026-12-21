@@ -103,7 +103,6 @@
   .item .label { flex: 1 1 auto; }
   .item .arrow { color: var(--muted); font-size: 13px; padding-left: 14px; }
   .item.disabled { color: var(--muted); }
-  .item.error { white-space: normal; line-height: 1.3; min-height: 24px; height: auto; padding: 4px 8px; color: var(--text); }
   .item.selected { background: var(--hover); color: var(--hover-text); }
   .item.selected .arrow { color: var(--hover-text); }
   .separator { height: 1px; margin: 5px 8px; background: var(--separator); }
@@ -124,8 +123,6 @@
     right: 238px;
   }
   .item.debugline {
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 11px;
     height: auto;
     min-height: 20px;
     padding: 2px 8px;
@@ -155,7 +152,10 @@
   const states = {
     running: { status: "Running", action: "Pause", login: false, caps: false },
     paused: { status: "Paused", action: "Resume", login: true, caps: false },
-    error: { status: "Accessibility permission required: enable Ultrakey in System Settings > Privacy & Security > Accessibility, then choose Retry.", action: "Retry", login: false, caps: false, error: true },
+    // Mirrors layoutStatus (internal/desktop/statusmenu.go) for the macOS
+    // permission message: native rows never wrap, so the tray shows a
+    // headline plus pre-wrapped disabled detail rows.
+    error: { status: "Accessibility permission required", detail: ["Drag Ultrakey into System Settings > Privacy", "& Security > Accessibility and switch it on."], action: "Retry", login: false, caps: false },
     submenu: { status: "Running", action: "Pause", login: false, caps: false, openSubmenu: true },
     caps: { status: "Running", action: "Pause", login: false, caps: true, openSubmenu: true },
     debug: { status: "Running", action: "Pause", login: false, caps: false, openDebug: true }
@@ -167,7 +167,6 @@
   const row = (label, opts = {}) => {
     const cls = ["item"];
     if (opts.disabled) cls.push("disabled");
-    if (opts.error) cls.push("error");
     if (opts.selected) cls.push("selected");
     const check = `<span class="check">${opts.check ? "✓" : ""}</span>`;
     const arrow = opts.arrow ? `<span class="arrow">›</span>` : "";
@@ -175,7 +174,8 @@
   };
   const sep = `<div class="separator"></div>`;
   const mainRows = [
-    row(s.status, { disabled: true, error: s.error }),
+    row(s.status, { disabled: true }),
+    ...(s.detail || []).map((line) => row(line, { disabled: true })),
     row(s.action),
     sep,
     row("Tap action", { arrow: true, selected: !!s.openSubmenu }),

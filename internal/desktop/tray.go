@@ -18,18 +18,20 @@ import (
 )
 
 // RunTray runs the native tray/menu bar menu and blocks until Quit or context
-// cancellation. The menu exposes only status, Pause/Resume (Retry on setup
+// cancellation. The menu exposes only status (a headline plus up to
+// maxStatusDetailRows wrapped detail rows), Pause/Resume (Retry on setup
 // error), Tap action, Launch at login, and Quit.
 func RunTray(ctx context.Context, ctrl *Controller, devMode bool) {
 	var (
-		statusItem *systray.MenuItem
-		pauseItem  *systray.MenuItem
-		escapeItem *systray.MenuItem
-		capsItem   *systray.MenuItem
-		loginItem  *systray.MenuItem
-		quitItem   *systray.MenuItem
-		devItems   []*systray.MenuItem
-		refreshMu  sync.Mutex
+		statusItem  *systray.MenuItem
+		detailItems []*systray.MenuItem
+		pauseItem   *systray.MenuItem
+		escapeItem  *systray.MenuItem
+		capsItem    *systray.MenuItem
+		loginItem   *systray.MenuItem
+		quitItem    *systray.MenuItem
+		devItems    []*systray.MenuItem
+		refreshMu   sync.Mutex
 
 		lastStrings = make(map[string]string)
 		lastFlags   = make(map[string]bool)
@@ -63,42 +65,47 @@ func RunTray(ctx context.Context, ctrl *Controller, devMode bool) {
 		if statusItem == nil {
 			return
 		}
-		var title, tooltip string
-		switch view.State {
-		case "running":
-			title = "Running"
-			tooltip = "Ultrakey is remapping Caps Lock"
-		case "paused":
-			title = "Paused"
-			tooltip = "Ultrakey is paused; keyboard works normally"
-		case "error":
-			title = view.Message
-			if title == "" {
-				title = "Setup required"
+		layout := layoutStatus(view)
+		rowTooltip := layout.Message
+		if rowTooltip == "" {
+			rowTooltip = layout.IconTooltip
+		}
+		if changedString("icon.tooltip", layout.IconTooltip) {
+			systray.SetTooltip(layout.IconTooltip)
+		}
+		if changedString("status.title", layout.Headline) {
+			statusItem.SetTitle(layout.Headline)
+		}
+		if changedString("status.tooltip", rowTooltip) {
+			statusItem.SetTooltip(rowTooltip)
+		}
+		for i, item := range detailItems {
+			shown := i < len(layout.Detail)
+			if shown {
+				key := fmt.Sprintf("detail.%d", i)
+				if changedString(key+".title", layout.Detail[i]) {
+					item.SetTitle(layout.Detail[i])
+				}
+				if changedString(key+".tooltip", rowTooltip) {
+					item.SetTooltip(rowTooltip)
+				}
 			}
-			tooltip = title
-		default:
-			title = "Stopped"
-			tooltip = "Ultrakey is not running"
-		}
-		if view.Message != "" && (view.State == "running" || view.State == "paused") {
-			title = view.Message
-			tooltip = view.Message
-		}
-		if changedString("status.title", title) {
-			statusItem.SetTitle(title)
-		}
-		if changedString("status.tooltip", tooltip) {
-			statusItem.SetTooltip(tooltip)
+			if changedFlag(fmt.Sprintf("detail.%d.shown", i), shown) {
+				if shown {
+					item.Show()
+				} else {
+					item.Hide()
+				}
+			}
 		}
 
 		if pauseItem != nil {
 			if changedString("pause.title", pauseTitle(view.State)) {
 				pauseItem.SetTitle(pauseTitle(view.State))
 			}
-			paused := view.State == "stopped"
-			if changedFlag("pause.hidden", paused) {
-				if paused {
+			stopped := view.State == "stopped"
+			if changedFlag("pause.hidden", stopped) {
+				if stopped {
 					pauseItem.Hide()
 				} else {
 					pauseItem.Show()
@@ -174,6 +181,12 @@ func RunTray(ctx context.Context, ctrl *Controller, devMode bool) {
 
 		statusItem = systray.AddMenuItem("Ultrakey", "Ultrakey status")
 		statusItem.Disable()
+		for range maxStatusDetailRows {
+			item := systray.AddMenuItem("", "")
+			item.Disable()
+			item.Hide()
+			detailItems = append(detailItems, item)
+		}
 		pauseItem = systray.AddMenuItem("Pause", "Pause or resume Caps Lock remapping")
 		systray.AddSeparator()
 		tapRoot := systray.AddMenuItem("Tap action", "Action sent when Caps Lock is tapped alone")
