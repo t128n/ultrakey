@@ -2,6 +2,53 @@
 
 lockfile_version = 4
 
+[[tools."github:chattocorp/sweet-release"]]
+version = "sweet@0.5.0"
+backend = "github:chattocorp/sweet-release"
+specifiers = ["sweet@0.5.0"]
+
+[tools."github:chattocorp/sweet-release"."platforms.linux-arm64"]
+checksum = "sha256:0e3a028ed1cae3207c147e6233e5066ac4e18ce22dc592285a085c44595ded2b"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886570"
+
+[tools."github:chattocorp/sweet-release"."platforms.linux-arm64-musl"]
+checksum = "sha256:0e3a028ed1cae3207c147e6233e5066ac4e18ce22dc592285a085c44595ded2b"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886570"
+
+[tools."github:chattocorp/sweet-release"."platforms.linux-x64"]
+checksum = "sha256:6f6bdb3b91b092f9666810a32bbcc7338c4deadc2f4f13d6361fc973879d7e57"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886572"
+
+[tools."github:chattocorp/sweet-release"."platforms.linux-x64-musl"]
+checksum = "sha256:6f6bdb3b91b092f9666810a32bbcc7338c4deadc2f4f13d6361fc973879d7e57"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886572"
+
+[tools."github:chattocorp/sweet-release"."platforms.macos-arm64"]
+checksum = "sha256:5b767f44da2c7319a87f15b13245dae81ea507cd874a3c4b02172436ab04186b"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886571"
+
+[tools."github:chattocorp/sweet-release"."platforms.macos-x64"]
+checksum = "sha256:352cc605883a9d5ae922d77b81a64d2946ed677f44ca09670511825ed53e13ec"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886575"
+
+[tools."github:chattocorp/sweet-release"."platforms.windows-x64"]
+checksum = "sha256:18ddbc085b9cb8ba3e94b3752137c8877be50e360075617501d9e4fb925d0651"
+checksum_source = "mise-versions"
+url = "https://github.com/chattocorp/sweet-release/releases/download/sweet%400.5.0/sweet_0.5.0_windows_amd64.zip"
+url_api = "https://api.github.com/repos/chattocorp/sweet-release/releases/assets/778886574"
+
 [[tools.go]]
 version = "1.27.4"
 backend = "core:go"

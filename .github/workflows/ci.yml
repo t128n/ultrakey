@@ -22,3 +22,31 @@ jobs:
       - run: mise run check
       - run: mise run build
       - run: mise run package
+
+  doctor:
+    if: github.event_name == 'pull_request'
+    uses: chattocorp/sweet-release/.github/workflows/doctor.yml@32ce240b9afb100b139955afc16d4f2d169d0d30
+
+  # Tags each version committed to .sweet.yml, then publishes it. Do not cancel
+  # main-push runs: each one owns its commit range.
+  tag:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: chattocorp/sweet-release/.github/workflows/tag.yml@32ce240b9afb100b139955afc16d4f2d169d0d30
+
+  release:
+    needs: tag
+    if: needs.tag.outputs.tags != '[]'
+    strategy:
+      matrix:
+        release: ${{ fromJSON(needs.tag.outputs.tags) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    secrets: inherit
+    with:
+      tag: ${{ matrix.release.tag }}
+      commit: ${{ matrix.release.commit }}
+      version: ${{ matrix.release.version }}
