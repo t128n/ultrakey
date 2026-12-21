@@ -145,7 +145,7 @@ Known limitation: `mise run check` has not been validated on Windows. The repo
 has no `.gitattributes`, so Windows checkouts may get CRLF line endings, and
 `tools/fmtcheck` compares raw bytes against `go/format` output, which likely
 makes the format check fail there (tracked in #5, closed as not planned).
-Native
-runtime/permission testing on Windows and Linux, macOS TCC/Caps hardware
+
+Native runtime/permission testing on Windows and Linux, macOS TCC/Caps hardware
 testing, and every item in the manual matrix remain **NOT RUN** until a person
 performs them on the target matrix.
