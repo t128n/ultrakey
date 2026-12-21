@@ -1,0 +1,107 @@
+---
+import {
+  AppWindow,
+  CornerDownLeft,
+  Feather,
+  KeyRound,
+  LifeBuoy,
+  ListChecks,
+  Lock,
+  MonitorSmartphone,
+  Power,
+  ShieldCheck,
+  SquareTerminal,
+  Undo2,
+} from "lucide-react";
+
+// Every claim here is implemented today; see README "Behavior" and docs/.
+const features = [
+  {
+    icon: KeyRound,
+    title: "Caps Lock becomes a chord key",
+    body: "Hold it and press any key. The app receives Ctrl, Alt and Shift, plus Command on macOS or Super on Linux.",
+    href: "/use/chords/",
+  },
+  {
+    icon: CornerDownLeft,
+    title: "Tap for Escape",
+    body: "A tap on its own sends Escape on release. Prefer the original key? Switch the tap action to Caps Lock.",
+    href: "/use/chords/#tap-for-escape",
+  },
+  {
+    icon: AppWindow,
+    title: "Works with every app",
+    body: "No shortcut lists to maintain. Bind the chord wherever an app records shortcuts, like any other key combination.",
+    href: "/use/chords/",
+  },
+  {
+    icon: ListChecks,
+    title: "One menu, always honest",
+    body: "Status, Pause, Tap action, Launch at login, Quit. Problems stay visible with the next step spelled out.",
+    href: "/use/tray-menu/",
+  },
+  {
+    icon: SquareTerminal,
+    title: "Every action is a command",
+    body: "status, pause, resume, restore, tap and login work from a terminal, with or without a visible tray.",
+    href: "/reference/cli/",
+  },
+  {
+    icon: LifeBuoy,
+    title: "Guided macOS setup",
+    body: "Drag the icon into System Settings and switch it on. Remapping starts the moment access is granted.",
+    href: "/start/macos/",
+  },
+  {
+    icon: Undo2,
+    title: "Instant way out",
+    body: "Pause keeps typing normal. ultrakey restore hands the keyboard straight back. Nothing stays held down.",
+    href: "/use/recovery/",
+  },
+  {
+    icon: Power,
+    title: "Launch at login, if you want",
+    body: "Uses each system's own login items. Off until you turn it on, and one click to undo.",
+    href: "/reference/files/#launch-at-login",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Private by design",
+    body: "No network access, telemetry, key logs or clipboard access. Keys pass through memory and nowhere else.",
+    href: "/reference/privacy/",
+  },
+  {
+    icon: Feather,
+    title: "Native and small",
+    body: "Written in Go against each platform's own APIs. No Electron, no web view, no helper process.",
+    href: "/reference/privacy/#what-it-doesnt-do",
+  },
+  {
+    icon: Lock,
+    title: "No driver, no admin rights",
+    body: "No kernel extension or driver, and nothing runs elevated. You grant only what your platform requires.",
+    href: "/reference/privacy/",
+  },
+  {
+    icon: MonitorSmartphone,
+    title: "macOS, Windows, Linux",
+    body: "One app and one menu everywhere. On Linux it runs below the display server, so Wayland and X11 both work.",
+    href: "/start/install/",
+  },
+];
+---
+
+<ul class="not-content grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
+  {features.map(({ icon: Icon, title, body, href }) => (
+    <li class="bg-background">
+      <a
+        href={href}
+        class="group flex h-full flex-col gap-2 p-5 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      >
+        <Icon className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+        <span class="font-medium text-foreground">{title}</span>
+        <span class="text-sm/relaxed text-muted-foreground">{body}</span>
+      </a>
+    </li>
+  ))}
+</ul>

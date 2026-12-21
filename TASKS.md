@@ -37,3 +37,12 @@ previews (`docs/ui/*.html`, `docs/screenshots/`).
 - [ ] Hosting: pick a host and set `site` in `astro.config.mjs` (enables
       sitemap and canonical URLs)
 - [ ] CI job for `site` (`mise run check` in `site/`)
+
+# Landing page (splash)
+
+- [x] `/` uses Starlight's splash template with a Hero override (shadcn
+      buttons instead of Starlight's pill LinkButton)
+- [x] Hero screenshot, chord demo, 12-item feature grid (each links to its
+      docs page), screenshot gallery (shadcn Tabs), get-started cards
+- [x] Tray previews cropped in CSS (`TrayShot.astro`), no new image files
+- [x] Mobile: no horizontal overflow at 390px (measured)

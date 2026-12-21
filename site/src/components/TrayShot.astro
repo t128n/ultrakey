@@ -1,0 +1,55 @@
+---
+// Frames one headless preview of the tray menu (docs/ui/preview.html renders
+// a 560×340 canvas with the menu in its top-right corner) and crops away the
+// empty canvas, so the menu reads at a useful size.
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  light: ImageMetadata;
+  dark?: ImageMetadata;
+  alt: string;
+  crop?: "menu" | "tall" | "submenu" | "none";
+  eager?: boolean;
+}
+const { light, dark, alt, crop = "menu", eager = false } = Astro.props;
+
+// Visible region measured from the canvas' top-right corner, in CSS px.
+const canvas = { w: 560, h: 340 };
+const regions = {
+  menu: { w: 300, h: 205 },
+  tall: { w: 300, h: 250 },
+  submenu: { w: 480, h: 205 },
+  none: canvas,
+};
+const region = regions[crop];
+const style = `aspect-ratio: ${region.w} / ${region.h}`;
+const imgStyle = `width: ${(canvas.w / region.w) * 100}%`;
+const loading = eager ? "eager" : "lazy";
+---
+
+<div
+  class="relative overflow-hidden rounded-xl border bg-muted/40"
+  style={style}
+>
+  <Image
+    src={light}
+    alt={alt}
+    widths={[600, 1120]}
+    sizes="(min-width: 50rem) 30rem, 100vw"
+    loading={loading}
+    class:list={["absolute top-0 right-0 h-auto max-w-none", dark && "dark:hidden"]}
+    style={imgStyle}
+  />
+  {dark && (
+    <Image
+      src={dark}
+      alt=""
+      widths={[600, 1120]}
+      sizes="(min-width: 50rem) 30rem, 100vw"
+      loading={loading}
+      class="absolute top-0 right-0 hidden h-auto max-w-none dark:block"
+      style={imgStyle}
+    />
+  )}
+</div>

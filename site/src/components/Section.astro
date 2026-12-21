@@ -1,0 +1,29 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  lead?: string;
+  /** Heading beside the content on wide screens instead of above it. */
+  split?: boolean;
+  first?: boolean;
+}
+const { id, title, lead, split = false, first = false } = Astro.props;
+---
+
+<section
+  id={id}
+  aria-labelledby={`${id}-title`}
+  class:list={[
+    "not-content grid min-w-0 scroll-mt-24 gap-6 [&>*]:min-w-0",
+    first ? "mt-10 md:mt-12" : "mt-20 md:mt-28",
+    split && "lg:grid-cols-[minmax(0,20rem)_1fr] lg:gap-12",
+  ]}
+>
+  <div class="flex max-w-[40rem] flex-col gap-2">
+    <h2 id={`${id}-title`} class="text-2xl font-semibold tracking-tight text-foreground">
+      {title}
+    </h2>
+    {lead && <p class="text-base/relaxed text-muted-foreground">{lead}</p>}
+  </div>
+  <slot />
+</section>
