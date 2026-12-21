@@ -1,0 +1,36 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+const repo = "https://github.com/t128n/ultrakey";
+---
+
+<div class="not-content flex flex-col gap-5">
+  <p class="max-w-[38rem] text-lg/relaxed text-foreground/80">
+    Hold <kbd class="lead-kbd">Caps Lock</kbd> and press a key. The focused
+    app receives that key with Control, Alt and Shift held, plus Command on
+    macOS or Super on Linux. Shortcuts you bind on that chord sit one hand
+    away and rarely collide with anything. Tap Caps Lock alone for Escape.
+  </p>
+  <div class="flex flex-wrap gap-2">
+    <a href="/start/install/" class={buttonVariants({ size: "lg" })}>Install</a>
+    <a href={repo} class={buttonVariants({ variant: "outline", size: "lg" })}>
+      Source on GitHub
+    </a>
+  </div>
+</div>
+
+<style>
+  .lead-kbd {
+    display: inline-flex;
+    align-items: center;
+    height: 1.5rem;
+    padding: 0 0.4rem;
+    border-radius: calc(var(--radius) * 0.6);
+    background: var(--muted);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 500;
+    vertical-align: 0.1em;
+  }
+</style>

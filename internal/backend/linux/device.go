@@ -68,8 +68,8 @@ func permissionError(path string) error {
 	return &backend.Error{
 		Kind: backend.ErrPermission,
 		Message: fmt.Sprintf("Permission denied opening %s. Ultrakey needs read/write access to /dev/input/event* and /dev/uinput "+
-			"(for example your user in an input group or a udev rule that grants access). It never changes device permissions itself. "+
-			"See docs/linux.md for required Linux device access.", path),
+			"(for example a temporary ACL: sudo setfacl -m u:$USER:rw <device> /dev/uinput). It never changes device permissions itself. "+
+			"See docs/platform/linux.md for required Linux device access.", path),
 	}
 }
 
@@ -77,7 +77,7 @@ func noKeyboardError(detail string) error {
 	return &backend.Error{
 		Kind: backend.ErrUnsupported,
 		Message: fmt.Sprintf("No usable physical keyboard found under /dev/input (%s). Ultrakey needs an evdev keyboard node that advertises EV_KEY "+
-			"with ordinary typing keys and no pointer axes; its own %q device is ignored. Connect a keyboard and see docs/linux.md.",
+			"with ordinary typing keys and no pointer axes; its own %q device is ignored. Connect a keyboard and see docs/platform/linux.md.",
 			detail, virtualDeviceName),
 	}
 }
@@ -86,15 +86,15 @@ func uinputPermissionError() error {
 	return &backend.Error{
 		Kind: backend.ErrPermission,
 		Message: "Permission denied opening /dev/uinput. Ultrakey needs read/write access to /dev/uinput to create its virtual keyboard " +
-			"(for example through an input/uinput group or a udev rule you install). It never changes permissions itself. " +
-			"See docs/linux.md for required Linux device access.",
+			"(for example a temporary ACL: sudo setfacl -m u:$USER:rw /dev/uinput). It never changes permissions itself. " +
+			"See docs/platform/linux.md for required Linux device access.",
 	}
 }
 
 func uinputSetupError(what string, err error) error {
 	return &backend.Error{
 		Message: fmt.Sprintf("Cannot create the Ultrakey virtual keyboard: %s failed (%v). Check that /dev/uinput is available and your user has "+
-			"access to it, and that the uinput kernel module is loaded; see docs/linux.md.", what, err),
+			"access to it, and that the uinput kernel module is loaded; see docs/platform/linux.md.", what, err),
 		Err: err,
 	}
 }
@@ -213,7 +213,7 @@ func discoverKeyboard() (*physicalDevice, error) {
 			return nil, noKeyboardError("/dev/input does not exist")
 		default:
 			return nil, &backend.Error{
-				Message: fmt.Sprintf("Cannot list /dev/input (%v). Check that the kernel input subsystem is available; see docs/linux.md.", err),
+				Message: fmt.Sprintf("Cannot list /dev/input (%v). Check that the kernel input subsystem is available; see docs/platform/linux.md.", err),
 				Err:     err,
 			}
 		}
@@ -264,12 +264,12 @@ func openExplicitDevice(path string) (dev *physicalDevice, missing bool, err err
 		case errors.Is(oerr, unix.ENOENT), errors.Is(oerr, unix.ENODEV), errors.Is(oerr, unix.ENXIO):
 			return nil, true, &backend.Error{
 				Kind:    backend.ErrUnsupported,
-				Message: fmt.Sprintf("Input device %s was not found. Check the Device path or leave it empty to auto-select a keyboard; see docs/linux.md.", path),
+				Message: fmt.Sprintf("Input device %s was not found. Check the Device path or leave it empty to auto-select a keyboard; see docs/platform/linux.md.", path),
 				Err:     oerr,
 			}
 		default:
 			return nil, false, &backend.Error{
-				Message: fmt.Sprintf("Cannot open input device %s (%v). Check the device path and access permissions; see docs/linux.md.", path, oerr),
+				Message: fmt.Sprintf("Cannot open input device %s (%v). Check the device path and access permissions; see docs/platform/linux.md.", path, oerr),
 				Err:     oerr,
 			}
 		}
@@ -278,7 +278,7 @@ func openExplicitDevice(path string) (dev *physicalDevice, missing bool, err err
 	if qerr != nil {
 		_ = unix.Close(fd)
 		return nil, false, &backend.Error{
-			Message: fmt.Sprintf("Cannot query input device %s (%v). Check that it is an evdev keyboard and that you have enough access; see docs/linux.md.", path, qerr),
+			Message: fmt.Sprintf("Cannot query input device %s (%v). Check that it is an evdev keyboard and that you have enough access; see docs/platform/linux.md.", path, qerr),
 			Err:     qerr,
 		}
 	}
@@ -287,7 +287,7 @@ func openExplicitDevice(path string) (dev *physicalDevice, missing bool, err err
 		return nil, false, &backend.Error{
 			Kind: backend.ErrUnsupported,
 			Message: fmt.Sprintf("Device %s (%q) is not a supported physical keyboard: %s. Choose another /dev/input/eventN or leave Device empty "+
-				"to auto-select; see docs/linux.md.", path, d.name, reason),
+				"to auto-select; see docs/platform/linux.md.", path, d.name, reason),
 		}
 	}
 	return d, false, nil
@@ -342,7 +342,7 @@ func grabError(path string, err error) error {
 	}
 	return &backend.Error{
 		Message: fmt.Sprintf("Cannot exclusively grab keyboard %s (%v). Another program may already hold it; close that program and retry. "+
-			"See docs/linux.md.", path, err),
+			"See docs/platform/linux.md.", path, err),
 		Err: err,
 	}
 }
@@ -364,12 +364,12 @@ func createUinput(ctx context.Context, phys *physicalDevice) (*uinputDevice, err
 		case errors.Is(err, unix.ENOENT), errors.Is(err, unix.ENODEV), errors.Is(err, unix.ENXIO):
 			return nil, &backend.Error{
 				Message: fmt.Sprintf("Cannot open %s (%v). The Linux uinput module is missing or not loaded; load the uinput kernel module and ensure /dev/uinput exists, "+
-					"then restart Ultrakey. See docs/linux.md.", uinputPath, err),
+					"then restart Ultrakey. See docs/platform/linux.md.", uinputPath, err),
 				Err: err,
 			}
 		default:
 			return nil, &backend.Error{
-				Message: fmt.Sprintf("Cannot open %s (%v). Check uinput support and device access permissions; see docs/linux.md.", uinputPath, err),
+				Message: fmt.Sprintf("Cannot open %s (%v). Check uinput support and device access permissions; see docs/platform/linux.md.", uinputPath, err),
 				Err:     err,
 			}
 		}

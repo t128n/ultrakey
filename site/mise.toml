@@ -1,0 +1,14 @@
+[tools]
+bun = "1.4.2"
+
+[tasks.dev]
+description = "Run the docs site locally"
+run = "bun install && bun run dev"
+
+[tasks.build]
+description = "Build the static docs site into site/dist"
+run = "bun install --frozen-lockfile && bun run build"
+
+[tasks.check]
+description = "Type-check and build the docs site"
+run = "bun install --frozen-lockfile && bun run check"

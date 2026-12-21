@@ -22,3 +22,18 @@ previews (`docs/ui/*.html`, `docs/screenshots/`).
 - [ ] macOS wizard: brief "access granted" confirmation before it closes
       (Objective-C; needs a macOS host to verify visually)
 - [ ] Native capture of the new status rows on macOS, Windows and Linux hosts
+
+# Docs site (`site/`)
+
+- [x] Astro Starlight + React + shadcn/ui (base-nova, neutral) with the
+      t128n registry theme; docs are the landing page
+- [x] Map Starlight `--sl-*` variables onto t128n tokens, both themes
+- [x] Chord demo island (shadcn Tabs, Kbd, Card): platform auto-detect,
+      live key capture, aria-live summary
+- [x] Pages: Overview, Install, macOS/Windows/Linux setup, Chords and taps,
+      Tray menu, Pause/restore/undo, Troubleshooting, CLI, Files, Privacy
+- [x] Fix stale `docs/linux.md` paths and `input` group advice in Linux
+      backend error messages (contradicted the platform docs)
+- [ ] Hosting: pick a host and set `site` in `astro.config.mjs` (enables
+      sitemap and canonical URLs)
+- [ ] CI job for `site` (`mise run check` in `site/`)
