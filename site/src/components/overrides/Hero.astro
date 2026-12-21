@@ -1,0 +1,46 @@
+---
+// Replaces Starlight's Hero so actions use the stock shadcn Button styles
+// (Starlight's own LinkButton is a pill). Reads the same `hero` frontmatter.
+import { buttonVariants } from "@/components/ui/button";
+import TrayShot from "@/components/TrayShot.astro";
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, image, actions = [] } = data.hero || {};
+const light = image && "light" in image ? image.light : undefined;
+const dark = image && "dark" in image ? image.dark : undefined;
+// Starlight's skip link and title anchor point here.
+const PAGE_TITLE_ID = "_top";
+const variant = (v?: string) =>
+  v === "primary" ? "default" : v === "secondary" ? "outline" : "ghost";
+---
+
+<div class="not-content grid items-center gap-10 pt-6 pb-4 md:grid-cols-[1fr_minmax(0,25rem)] md:gap-12 md:pt-16 md:pb-10">
+  <div class="flex flex-col gap-6">
+    <h1
+      id={PAGE_TITLE_ID}
+      data-page-title
+      class="text-4xl font-semibold tracking-tight text-balance text-foreground sm:text-5xl"
+      set:html={title}
+    />
+    {tagline && (
+      <p class="max-w-[36rem] text-lg/relaxed text-pretty text-foreground/75" set:html={tagline} />
+    )}
+    {actions.length > 0 && (
+      <div class="flex flex-wrap gap-2">
+        {actions.map(({ link, text, variant: v }) => (
+          <a href={link} class={buttonVariants({ variant: variant(v), size: "lg" })}>
+            {text}
+          </a>
+        ))}
+      </div>
+    )}
+    <p class="text-sm text-muted-foreground">
+      macOS, Windows and Linux · MIT licensed · Implementation preview
+    </p>
+  </div>
+  {light && dark && (
+    <div>
+      <TrayShot light={light} dark={dark} alt={image?.alt ?? ""} crop="menu" eager />
+    </div>
+  )}
+</div>

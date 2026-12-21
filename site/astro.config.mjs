@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 const repo = "https://github.com/t128n/ultrakey";
 
-// The docs are the site: "/" is the Overview page, with the sidebar.
+// The docs are the site: "/" is a splash landing page in the same theme.
 export default defineConfig({
   integrations: [
     starlight({
@@ -19,6 +19,10 @@ export default defineConfig({
       editLink: { baseUrl: `${repo}/edit/main/site/` },
       lastUpdated: false,
       customCss: ["./src/styles/global.css"],
+      components: {
+        // Shadcn buttons instead of Starlight's pill-shaped LinkButton.
+        Hero: "./src/components/overrides/Hero.astro",
+      },
       expressiveCode: {
         themes: ["github-dark-default", "github-light-default"],
         styleOverrides: {
@@ -30,7 +34,7 @@ export default defineConfig({
         },
       },
       sidebar: [
-        { label: "Overview", link: "/" },
+        { label: "Home", link: "/" },
         {
           label: "Get started",
           items: [
@@ -63,5 +67,7 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    // Screenshots live in the repo's docs/screenshots, one level up.
+    server: { fs: { allow: [".."] } },
   },
 });

@@ -1,0 +1,53 @@
+---
+// Screenshot gallery: stock shadcn Tabs (React island) around images that
+// Astro optimizes. Tray shots are cropped with TrayShot; the macOS setup
+// window is shown whole.
+import { Image } from "astro:assets";
+import TrayShot from "@/components/TrayShot.astro";
+import { ScreenshotTabs } from "@/components/ScreenshotTabs";
+
+import paused from "../../../docs/screenshots/tray-paused-light.png";
+import capsTap from "../../../docs/screenshots/tray-caps-tap-light.png";
+import error from "../../../docs/screenshots/tray-error-light.png";
+import wizardLight from "../../../docs/screenshots/macos-accessibility-wizard-light.png";
+import wizardDark from "../../../docs/screenshots/macos-input-monitoring-wizard-dark.png";
+
+const shots = [
+  {
+    id: "tap",
+    label: "Tap action",
+    caption: "Choose what a tap on Caps Lock alone sends: Escape or Caps Lock.",
+  },
+  {
+    id: "paused",
+    label: "Paused",
+    caption: "Paused: typing is untouched until you choose Resume.",
+  },
+  {
+    id: "error",
+    label: "Setup problem",
+    caption: "Problems stay in the menu with a short headline and the next step.",
+  },
+  {
+    id: "wizard",
+    label: "macOS setup",
+    caption: "Drag the icon into System Settings; remapping starts as soon as access is granted.",
+  },
+];
+---
+
+<div class="not-content flex min-w-0 flex-col gap-4">
+  <ScreenshotTabs client:visible shots={shots}>
+    <TrayShot slot="tap" light={capsTap} alt="Tap action submenu with Caps Lock checked" crop="submenu" />
+    <TrayShot slot="paused" light={paused} alt="Ultrakey menu while paused, with Resume" />
+    <TrayShot slot="error" light={error} alt="Menu headline Accessibility permission required, two detail rows and Retry" crop="tall" />
+    <div slot="wizard" class="overflow-hidden rounded-xl border bg-muted/40">
+      <Image src={wizardLight} alt="macOS setup window: Enable Accessibility, with a draggable Ultrakey icon" widths={[600, 1160]} sizes="(min-width: 50rem) 34rem, 100vw" class="block h-auto w-full dark:hidden" />
+      <Image src={wizardDark} alt="" widths={[600, 1160]} sizes="(min-width: 50rem) 34rem, 100vw" class="hidden h-auto w-full dark:block" />
+    </div>
+  </ScreenshotTabs>
+  <p class="text-xs text-muted-foreground">
+    Rendered previews of the native menu and window, using the app's own icon
+    and copy. Not screen captures.
+  </p>
+</div>

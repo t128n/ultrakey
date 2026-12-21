@@ -1,47 +1,78 @@
 ---
 title: Ultrakey
-description: Hold Caps Lock and press a key to send a four-modifier chord. A small, local desktop utility for macOS, Windows and Linux.
-tableOfContents: false
+description: Hold Caps Lock and press a key to send a modifier chord to the focused app. A small, local desktop utility for macOS, Windows and Linux.
+template: splash
+editUrl: false
+prev: false
+next: false
 head:
   - tag: title
     content: Ultrakey — Caps Lock chords for macOS, Windows and Linux
-editUrl: false
+hero:
+  title: Caps Lock, turned into a chord key
+  tagline: Hold Caps Lock and press any key. The focused app gets it with Ctrl, Alt and Shift held, plus Command or Super. Tap Caps Lock alone for Escape.
+  image:
+    light: ../../../../docs/screenshots/tray-running-light.png
+    dark: ../../../../docs/screenshots/tray-running-dark.png
+    alt: Ultrakey's menu bar menu showing Running, Pause, Tap action, Launch at login and Quit
+  actions:
+    - text: Install
+      link: /start/install/
+      variant: primary
+    - text: Read the docs
+      link: /use/chords/
+      variant: secondary
 ---
 
-import Lead from "@/components/Lead.astro";
+import Section from "@/components/Section.astro";
+import Features from "@/components/Features.astro";
+import Screenshots from "@/components/Screenshots.astro";
 import { ChordDemo } from "@/components/ChordDemo";
 import { LinkCard, CardGrid } from "@astrojs/starlight/components";
 
-<Lead />
+<Section
+  id="try"
+  title="Try the chord"
+  lead="Ultrakey stores no shortcuts. It adds the same modifiers to whatever key you press, so you bind each chord in the app that uses it."
+  split
+  first
+>
+  <ChordDemo client:load />
+</Section>
 
-<ChordDemo client:load />
+<Section
+  id="features"
+  title="Features"
+  lead="One key with two jobs, one menu, and a way out that always works."
+>
+  <Features />
+</Section>
 
-:::caution[Implementation preview]
-Ultrakey builds and passes its tests on all three platforms, but it hasn't
-been validated on real keyboards yet. There are no published releases;
-[build it from source](/start/install/). Keep the
-[undo paths](/use/recovery/) at hand.
-:::
+<Section
+  id="screenshots"
+  title="Screenshots"
+  lead="There is no main window or settings window. The menu above is the whole app; these are its other states."
+>
+  <Screenshots />
+</Section>
 
-## What it does
-
-- **Hold Caps Lock + a key.** The focused app receives that key with the
-  [default chord](/use/chords/) added. Ultrakey stores no shortcuts: you
-  bind them in each app's own settings.
-- **Tap Caps Lock alone.** Sends Escape on release, or toggles Caps Lock if
-  you prefer.
-- **One menu.** Status, Pause, Tap action, Launch at login and Quit live in
-  the [tray menu](/use/tray-menu/). Every action is also a
-  [command](/reference/cli/).
-
-No network access, telemetry, key logging, clipboard access, macros or
-driver. See [Privacy and scope](/reference/privacy/).
-
-## Next
-
-<CardGrid>
-  <LinkCard title="Install" href="/start/install/" description="Build from source with mise on macOS, Windows or Linux." />
-  <LinkCard title="Chords and taps" href="/use/chords/" description="What each platform sends, and how to bind it in apps." />
-  <LinkCard title="Pause, restore and undo" href="/use/recovery/" description="Get the native keyboard back, instantly or for good." />
-  <LinkCard title="Command line" href="/reference/cli/" description="status, pause, resume, restore, tap, login, debug." />
-</CardGrid>
+<Section id="start" title="Get started">
+  <div class="flex flex-col gap-6">
+    <div class="rounded-xl border px-5 py-4 text-sm/relaxed">
+      <span class="font-medium text-warning">Implementation preview.</span>{" "}
+      <span class="text-foreground/80">
+        Builds and tests pass on all three platforms, but Ultrakey hasn't been
+        validated on real keyboards yet and there are no published releases.
+        Build it from source, and keep the{" "}
+        <a href="/use/recovery/" class="underline underline-offset-4">undo paths</a>{" "}
+        at hand.
+      </span>
+    </div>
+    <CardGrid>
+      <LinkCard title="Install" href="/start/install/" description="Build from source with mise on macOS, Windows or Linux." />
+      <LinkCard title="macOS setup" href="/start/macos/" description="Grant Accessibility with the drag-and-drop setup window." />
+      <LinkCard title="Windows setup" href="/start/windows/" description="Nothing to grant. What a low-level hook can't reach." />
+      <LinkCard title="Linux setup" href="/start/linux/" description="Give Ultrakey access to one keyboard and /dev/uinput." />
+    </CardGrid>
+  </div>
+</Section>
