@@ -1,0 +1,3 @@
+repository:
+    description: "Hold Caps Lock as a modifier for shortcuts in other apps. Preview for macOS, Linux and Windows."
+    topics: caps-lock, hyper-key, keyboard, shortcuts, go
