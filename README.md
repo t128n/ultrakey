@@ -2,6 +2,11 @@
 
 # Ultrakey
 
+> [!WARNING]
+> **Ultrakey is deprecated and no longer maintained.** Use
+> [Switchblade](https://anoma.ly/switchblade/) and its **Hyperkey** setting
+> instead.
+
 Hold Caps Lock and press a key to add a modifier chord to shortcuts bound in
 other apps. One small FOSS desktop utility: a shared Go core and native input
 adapters, with one tray/menu bar menu and a local status/control path.
